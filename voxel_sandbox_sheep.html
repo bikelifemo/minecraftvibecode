@@ -1,0 +1,2838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voxel Sandbox & Sheep — Endless Chunk & 1000+ Features Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            background-color: #7cc0ff;
+        }
+
+        .pixel-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 22px;
+            height: 22px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 10;
+            transition: transform 0.08s ease;
+        }
+
+        #crosshair.hit {
+            transform: translate(-50%, -50%) scale(1.45);
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+        }
+
+        #crosshair.hit::before, #crosshair.hit::after {
+            background: #f43f5e;
+        }
+
+        #crosshair::before {
+            top: 10px;
+            left: 0;
+            width: 22px;
+            height: 2px;
+        }
+
+        #crosshair::after {
+            top: 0;
+            left: 10px;
+            width: 2px;
+            height: 22px;
+        }
+
+        .hotbar-slot {
+            transition: transform 0.1s ease, border-color 0.1s ease, background-color 0.1s ease;
+        }
+
+        .hotbar-slot.active {
+            transform: translateY(-5px) scale(1.06);
+            border-color: #fde047;
+            background-color: rgba(255, 255, 255, 0.34);
+            box-shadow: 0 0 15px rgba(253, 224, 71, 0.65);
+        }
+
+        .glass-hud {
+            background: rgba(15, 23, 42, 0.74);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .inv-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+        .inv-grid::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 9999px;
+        }
+
+        /* Floating Damage Indicator Popups */
+        #damage-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            overflow: hidden;
+        }
+
+        .dmg-popup {
+            position: absolute;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 13px;
+            font-weight: 800;
+            text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+            transform: translate(-50%, -50%);
+            will-change: transform, opacity;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="damage-layer"></div>
+    <div id="crosshair"></div>
+
+    <!-- Top-Left HUD -->
+    <div class="fixed top-4 left-4 z-20 flex flex-col gap-2 max-w-[92vw]">
+        <div class="glass-hud text-white px-4 py-3 rounded-2xl shadow-xl">
+            <div class="flex items-center justify-between gap-3">
+                <h1 class="pixel-font text-xs sm:text-sm text-emerald-300 tracking-wide">ENDLESS VOXEL</h1>
+                <div class="flex items-center gap-1.5">
+                    <span id="hud-fps" class="text-[11px] font-mono bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 px-2 py-0.5 rounded-lg">60 FPS</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/30 border border-amber-400/50 text-amber-200 px-2 py-0.5 rounded-lg">1,050+ Items</span>
+                </div>
+            </div>
+
+            <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <span id="hud-coords" class="bg-slate-800/90 border border-slate-600/70 px-2.5 py-1 rounded-lg font-mono text-cyan-200">X:0 Y:12 Z:0</span>
+                <span id="hud-biome" class="bg-emerald-900/70 border border-emerald-500/40 px-2.5 py-1 rounded-lg font-semibold text-emerald-200">Meadows</span>
+                <span id="hud-chunks" class="bg-indigo-900/70 border border-indigo-400/40 px-2.5 py-1 rounded-lg font-mono text-indigo-200">Chunks: 0</span>
+                <span id="hud-flight" class="bg-sky-900/60 border border-sky-400/40 px-2.5 py-1 rounded-lg font-semibold text-sky-200">Walk</span>
+                <span id="hud-mount" class="hidden bg-fuchsia-900/70 border border-fuchsia-400/50 px-2.5 py-1 rounded-lg font-semibold text-fuchsia-200">Mounted</span>
+            </div>
+
+            <!-- Action Row 1: Creative, AI & Combat -->
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <button id="open-inv-btn" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
+                    1000+ Catalog [E]
+                </button>
+                <button id="hud-spawn-ai" class="bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-semibold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
+                    + AI Bot [P] (<span id="ai-count-badge">4</span>)
+                </button>
+                <button id="hud-battle-btn" class="bg-rose-600/85 hover:bg-rose-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
+                    Battle: OFF
+                </button>
+                <button id="hud-boss-btn" class="bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
+                    + Boss Raid
+                </button>
+            </div>
+
+            <!-- Action Row 2: Render Distance, FPS, Quality & Save -->
+            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <div class="bg-slate-800/90 border border-slate-600/70 px-2.5 py-1 rounded-xl flex items-center gap-2 text-xs">
+                    <span class="font-bold text-cyan-300">Render:</span>
+                    <input id="hud-render-slider" type="range" min="4" max="22" value="9" class="w-20 accent-cyan-400 cursor-pointer">
+                    <span id="hud-render-val" class="font-mono text-white w-12">9 Chk</span>
+                </div>
+                <button id="hud-fps-btn" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    FPS: UNLIMITED
+                </button>
+                <button id="hud-quality-btn" class="bg-violet-600 hover:bg-violet-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    Quality: HIGH
+                </button>
+                <button id="hud-weather-btn" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    Weather [M]
+                </button>
+                <button id="hud-f5-btn" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    View [F5]
+                </button>
+                <button id="hud-save-btn" class="bg-teal-600 hover:bg-teal-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    Save
+                </button>
+                <button id="hud-load-btn" class="bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    Load
+                </button>
+            </div>
+        </div>
+
+        <div id="status-toast" class="hidden glass-hud text-amber-200 text-xs font-semibold px-3.5 py-2 rounded-xl shadow-lg w-fit transition-opacity"></div>
+    </div>
+
+    <!-- Boss Raid Health Bar (Top Center) -->
+    <div id="boss-hud" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-20 glass-hud px-5 py-2.5 rounded-2xl shadow-2xl w-80 sm:w-96 border border-rose-500/50">
+        <div class="flex justify-between text-xs font-bold mb-1">
+            <span id="boss-name" class="text-rose-300">ANCIENT TITAN DRAGON</span>
+            <span id="boss-hp-text" class="text-white font-mono">1000 / 1000</span>
+        </div>
+        <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+            <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-amber-500 to-rose-400 transition-all duration-150" style="width: 100%;"></div>
+        </div>
+    </div>
+
+    <!-- Top-Right Live Minimap -->
+    <div class="fixed top-4 right-4 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        <div class="glass-hud p-2 rounded-full shadow-2xl border-2 border-white/25">
+            <canvas id="minimap-canvas" width="124" height="124" class="rounded-full block"></canvas>
+        </div>
+        <div class="glass-hud text-[10px] text-slate-200 px-2.5 py-1 rounded-xl font-semibold">
+            Creatures: <span id="creature-count" class="text-amber-300">0</span> | Kills: <span id="kill-count" class="text-rose-300">0</span>
+        </div>
+    </div>
+
+    <!-- Bottom 9-Slot Hotbar -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-full px-2">
+        <div id="held-item-label" class="glass-hud text-white text-xs font-bold px-3.5 py-1 rounded-full tracking-wide shadow">
+            Grass Block
+        </div>
+        <div id="hotbar" class="glass-hud p-1.5 rounded-2xl flex flex-wrap justify-center gap-1.5 shadow-2xl"></div>
+    </div>
+
+    <!-- 1,050+ Creative Inventory, Render Distance & Graphics Modal (E Key) -->
+    <div id="creative-modal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-slate-700 text-white max-w-3xl w-full rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5 max-h-[92vh]">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="pixel-font text-sm sm:text-base text-amber-300">1,050+ SANDBOX CATALOG</h2>
+                    <p class="text-xs text-slate-400 mt-1">Search over 1,050 weapons, gadgets, blocks, mythical creatures &amp; vehicles.</p>
+                </div>
+                <button id="close-inv-btn" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer">
+                    ESC / Close
+                </button>
+            </div>
+
+            <!-- Render Distance & Graphics Controls -->
+            <div class="bg-slate-800/75 border border-slate-700/80 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-cyan-300">Render Distance:</span>
+                    <input id="modal-render-slider" type="range" min="4" max="22" value="9" class="w-28 accent-cyan-400 cursor-pointer">
+                    <span id="modal-render-val" class="font-mono text-white">9 Chunks (144m)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button data-quality="low" class="quality-choice px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-semibold cursor-pointer">Low</button>
+                    <button data-quality="medium" class="quality-choice px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-semibold cursor-pointer">Balanced</button>
+                    <button data-quality="high" class="quality-choice px-2 py-1 rounded-lg bg-violet-600 font-semibold cursor-pointer">High</button>
+                    <button data-quality="ultra" class="quality-choice px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-semibold cursor-pointer">Ultra</button>
+                    <button id="modal-fps-toggle" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold cursor-pointer">
+                        Unlimited FPS: ON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search & Category Tabs -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <div class="flex flex-wrap gap-1.5">
+                    <button data-tab="all" class="inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer">All (1050+)</button>
+                    <button data-tab="blocks" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Blocks</button>
+                    <button data-tab="weapons" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Weapons &amp; Relics</button>
+                    <button data-tab="eggs" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Creatures &amp; Vehicles</button>
+                </div>
+                <input id="inv-search" type="text" placeholder="Search 1,050+ items..." class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 w-44 sm:w-56">
+            </div>
+
+            <!-- Item Palette Grid -->
+            <div id="creative-grid" class="inv-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 overflow-y-auto pr-1 max-h-[38vh]"></div>
+
+            <!-- Target Hotbar Picker -->
+            <div class="border-t border-slate-800 pt-2.5">
+                <div class="text-xs font-semibold text-slate-300 mb-1.5">Active Hotbar Loadout (Click slot to target):</div>
+                <div id="modal-hotbar" class="grid grid-cols-9 gap-1.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start / Pause Overlay -->
+    <div id="overlay" class="fixed inset-0 z-30 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900/95 border-2 border-slate-700 text-white max-w-xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
+            <div class="inline-block bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full mb-3">
+                ENDLESS CHUNK WORLD • DAMAGE NUMBERS • 1,050+ FEATURES
+            </div>
+            <h2 class="pixel-font text-lg sm:text-xl text-amber-300 mb-3 leading-relaxed">ENDLESS VOXEL SANDBOX</h2>
+            <p class="text-slate-300 text-sm mb-5">
+                Explore an infinite procedural world with adjustable chunk render distance, floating damage popups, boss raids, rideable dragons &amp; hovercars, and 1,050+ weapons &amp; items!
+            </p>
+
+            <div class="grid grid-cols-2 gap-2.5 text-left text-xs bg-slate-800/85 p-4 rounded-2xl mb-6 border border-slate-700">
+                <div><span class="font-bold text-amber-300">WASD + Shift:</span> Move &amp; Sprint</div>
+                <div><span class="font-bold text-sky-300">Double Space:</span> Creative Flight</div>
+                <div><span class="font-bold text-rose-400">Left Click:</span> Mine / Fire / Slash</div>
+                <div><span class="font-bold text-emerald-400">Right Click:</span> Place / Mount / Hatch</div>
+                <div><span class="font-bold text-fuchsia-300">F Key:</span> Dragon Elemental Breath</div>
+                <div><span class="font-bold text-cyan-300">E / F5 / P:</span> 1050+ Bag / 3rd / AI</div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="start-btn" class="flex-1 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold py-3.5 px-6 rounded-2xl text-base shadow-lg shadow-emerald-500/30 transition cursor-pointer">
+                    Click to Play
+                </button>
+                <button id="menu-spawn-ai" class="bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-bold py-3.5 px-5 rounded-2xl text-sm shadow-lg shadow-indigo-500/30 transition cursor-pointer">
+                    + Spawn AI Bot
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="world-file-input" accept=".json" class="hidden">
+
+    <script>
+        // ==========================================
+        // 1. SOUND SYNTHESIZER (WEB AUDIO API)
+        // ==========================================
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'break') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                    osc.start(now);
+                    osc.stop(now + 0.11);
+                } else if (type === 'place') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(290, now);
+                    osc.frequency.exponentialRampToValueAtTime(440, now + 0.08);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'hit') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.exponentialRampToValueAtTime(440, now + 0.07);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } else if (type === 'explosion') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(115, now);
+                    osc.frequency.exponentialRampToValueAtTime(24, now + 0.55);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                    osc.start(now);
+                    osc.stop(now + 0.55);
+                } else if (type === 'sword') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(120, now + 0.14);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'rifle') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(640, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.065);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+                    osc.start(now);
+                    osc.stop(now + 0.065);
+                } else if (type === 'rocket') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.28);
+                    gain.gain.setValueAtTime(0.17, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'freeze') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1250, now);
+                    osc.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'grapple') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(980, now + 0.15);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'spawn') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(360, now);
+                    osc.frequency.exponentialRampToValueAtTime(760, now + 0.16);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'creature') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(185, now);
+                    osc.frequency.linearRampToValueAtTime(150, now + 0.22);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // 2. PROCEDURAL PIXEL-ART TEXTURES
+        // ==========================================
+        function createPixelTexture(baseHex, accentHex, mode = 'noise', extraHex = null) {
+            const c = document.createElement('canvas');
+            c.width = 16;
+            c.height = 16;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 16, 16);
+
+            for (let x = 0; x < 16; x++) {
+                for (let y = 0; y < 16; y++) {
+                    const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+                    const rand = hash - Math.floor(hash);
+
+                    if (mode === 'grass_side') {
+                        if (y < 4 || (y === 4 && rand > 0.45) || (y === 5 && rand > 0.8)) {
+                            ctx.fillStyle = rand > 0.5 ? '#5cb85c' : '#4cae4c';
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (rand > 0.65) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'snow_side') {
+                        if (y < 4 || (y === 4 && rand > 0.35)) {
+                            ctx.fillStyle = '#f8fafc';
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (rand > 0.65) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'wood') {
+                        if (x % 4 === 0 || rand > 0.72) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'brick') {
+                        const row = Math.floor(y / 4);
+                        const offset = (row % 2) * 4;
+                        if (y % 4 === 0 || (x + offset) % 8 === 0) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'tnt') {
+                        if (y >= 5 && y <= 10) {
+                            ctx.fillStyle = '#f8fafc';
+                            ctx.fillRect(x, y, 1, 1);
+                            if ((y === 7 || y === 8) && (x === 3 || x === 7 || x === 11)) {
+                                ctx.fillStyle = '#0f172a';
+                                ctx.fillRect(x, y, 2, 2);
+                            }
+                        } else if (x % 3 === 0) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'ore' || mode === 'crystal') {
+                        if (rand > 0.76) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 2, 2);
+                        } else if (extraHex && rand < 0.25) {
+                            ctx.fillStyle = extraHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else if (mode === 'glass') {
+                        ctx.clearRect(0, 0, 16, 16);
+                        if (x === 0 || y === 0 || x === 15 || y === 15 || (x + y === 5)) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        } else {
+                            ctx.fillStyle = baseHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    } else {
+                        if (rand > 0.62) {
+                            ctx.fillStyle = accentHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        } else if (extraHex && rand < 0.16) {
+                            ctx.fillStyle = extraHex;
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        const textures = {
+            grassTop: createPixelTexture('#5cb85c', '#48a048', 'noise', '#72d472'),
+            grassSide: createPixelTexture('#8b5a2b', '#6e451e', 'grass_side'),
+            dirt: createPixelTexture('#8b5a2b', '#6e451e', 'noise', '#9c6735'),
+            stone: createPixelTexture('#8a9099', '#6e747d', 'noise', '#a1a7b0'),
+            woodSide: createPixelTexture('#6b4423', '#4d2f16', 'wood'),
+            woodTop: createPixelTexture('#a67c52', '#7a5634', 'noise'),
+            leaves: createPixelTexture('#3b8c3b', '#266326', 'noise', '#4da64d'),
+            sakura: createPixelTexture('#f472b6', '#db2777', 'noise', '#fbcfe8'),
+            snow: createPixelTexture('#f8fafc', '#e2e8f0', 'noise', '#ffffff'),
+            snowSide: createPixelTexture('#8b5a2b', '#6e451e', 'snow_side'),
+            ice: createPixelTexture('#7dd3fc', '#38bdf8', 'noise', '#e0f2fe'),
+            sand: createPixelTexture('#fde047', '#eab308', 'noise', '#fef08a'),
+            obsidian: createPixelTexture('#1e1b4b', '#312e81', 'ore', '#7c3aed'),
+            lava: createPixelTexture('#f97316', '#ef4444', 'noise', '#fde047'),
+            crystal: createPixelTexture('#a855f7', '#e879f9', 'crystal', '#38bdf8'),
+            wool: createPixelTexture('#f5f7fa', '#dce1e8', 'noise'),
+            brick: createPixelTexture('#b84a39', '#d4cdc5', 'brick'),
+            gold: createPixelTexture('#facc15', '#eab308', 'ore', '#fef08a'),
+            diamond: createPixelTexture('#38bdf8', '#7dd3fc', 'ore', '#e0f2fe'),
+            glowstone: createPixelTexture('#f59e0b', '#fef08a', 'ore', '#ffffff'),
+            tnt: createPixelTexture('#dc2626', '#991b1b', 'tnt'),
+            glass: createPixelTexture('rgba(186,230,253,0.22)', '#e0f2fe', 'glass'),
+            water: createPixelTexture('#2b8cbe', '#1d6fa5', 'noise', '#4ea8de')
+        };
+
+        const blockMaterials = {
+            grass: [
+                new THREE.MeshLambertMaterial({ map: textures.grassSide }),
+                new THREE.MeshLambertMaterial({ map: textures.grassSide }),
+                new THREE.MeshLambertMaterial({ map: textures.grassTop }),
+                new THREE.MeshLambertMaterial({ map: textures.dirt }),
+                new THREE.MeshLambertMaterial({ map: textures.grassSide }),
+                new THREE.MeshLambertMaterial({ map: textures.grassSide })
+            ],
+            dirt: new THREE.MeshLambertMaterial({ map: textures.dirt }),
+            stone: new THREE.MeshLambertMaterial({ map: textures.stone }),
+            wood: [
+                new THREE.MeshLambertMaterial({ map: textures.woodSide }),
+                new THREE.MeshLambertMaterial({ map: textures.woodSide }),
+                new THREE.MeshLambertMaterial({ map: textures.woodTop }),
+                new THREE.MeshLambertMaterial({ map: textures.woodTop }),
+                new THREE.MeshLambertMaterial({ map: textures.woodSide }),
+                new THREE.MeshLambertMaterial({ map: textures.woodSide })
+            ],
+            leaves: new THREE.MeshLambertMaterial({ map: textures.leaves }),
+            sakura: new THREE.MeshLambertMaterial({ map: textures.sakura }),
+            snow: [
+                new THREE.MeshLambertMaterial({ map: textures.snowSide }),
+                new THREE.MeshLambertMaterial({ map: textures.snowSide }),
+                new THREE.MeshLambertMaterial({ map: textures.snow }),
+                new THREE.MeshLambertMaterial({ map: textures.dirt }),
+                new THREE.MeshLambertMaterial({ map: textures.snowSide }),
+                new THREE.MeshLambertMaterial({ map: textures.snowSide })
+            ],
+            ice: new THREE.MeshLambertMaterial({ map: textures.ice, transparent: true, opacity: 0.88 }),
+            sand: new THREE.MeshLambertMaterial({ map: textures.sand }),
+            obsidian: new THREE.MeshLambertMaterial({ map: textures.obsidian }),
+            lava: new THREE.MeshLambertMaterial({ map: textures.lava, emissive: 0xea580c, emissiveIntensity: 0.65 }),
+            crystal: new THREE.MeshLambertMaterial({ map: textures.crystal, emissive: 0x9333ea, emissiveIntensity: 0.55 }),
+            wool: new THREE.MeshLambertMaterial({ map: textures.wool }),
+            brick: new THREE.MeshLambertMaterial({ map: textures.brick }),
+            gold: new THREE.MeshLambertMaterial({ map: textures.gold }),
+            diamond: new THREE.MeshLambertMaterial({ map: textures.diamond }),
+            glowstone: new THREE.MeshLambertMaterial({ map: textures.glowstone, emissive: 0xf59e0b, emissiveIntensity: 0.6 }),
+            tnt: new THREE.MeshLambertMaterial({ map: textures.tnt }),
+            glass: new THREE.MeshLambertMaterial({ map: textures.glass, transparent: true, opacity: 0.55 }),
+            water: new THREE.MeshLambertMaterial({ map: textures.water, transparent: true, opacity: 0.74 })
+        };
+
+        // ==========================================
+        // 3. 1,050+ PROCEDURAL & CURATED ITEM CATALOG
+        // ==========================================
+        const BASE_ITEMS = [
+            // Core Blocks
+            { id: 'grass', name: 'Grass Block', category: 'blocks', kind: 'block', blockType: 'grass', color: '#5cb85c', icon: '🟩' },
+            { id: 'tnt', name: 'Explosive TNT', category: 'blocks', kind: 'block', blockType: 'tnt', color: '#dc2626', icon: '🧨' },
+            { id: 'stone', name: 'Stone Block', category: 'blocks', kind: 'block', blockType: 'stone', color: '#8a9099', icon: '🪨' },
+            { id: 'wood', name: 'Oak Wood', category: 'blocks', kind: 'block', blockType: 'wood', color: '#6b4423', icon: '🪵' },
+            { id: 'sakura', name: 'Cherry Blossom', category: 'blocks', kind: 'block', blockType: 'sakura', color: '#f472b6', icon: '🌸' },
+            { id: 'snow', name: 'Snow Block', category: 'blocks', kind: 'block', blockType: 'snow', color: '#f8fafc', icon: '❄️' },
+            { id: 'ice', name: 'Glacier Ice', category: 'blocks', kind: 'block', blockType: 'ice', color: '#7dd3fc', icon: '🧊' },
+            { id: 'sand', name: 'Desert Sand', category: 'blocks', kind: 'block', blockType: 'sand', color: '#fde047', icon: '🏜️' },
+            { id: 'obsidian', name: 'Obsidian', category: 'blocks', kind: 'block', blockType: 'obsidian', color: '#312e81', icon: '🟪' },
+            { id: 'lava', name: 'Magma Lava', category: 'blocks', kind: 'block', blockType: 'lava', color: '#f97316', icon: '🌋' },
+            { id: 'crystal', name: 'Arcane Crystal', category: 'blocks', kind: 'block', blockType: 'crystal', color: '#a855f7', icon: '🔮' },
+            { id: 'glass', name: 'Clear Glass', category: 'blocks', kind: 'block', blockType: 'glass', color: '#bae6fd', icon: '🪟' },
+            { id: 'brick', name: 'Red Bricks', category: 'blocks', kind: 'block', blockType: 'brick', color: '#b84a39', icon: '🧱' },
+            { id: 'gold', name: 'Gold Block', category: 'blocks', kind: 'block', blockType: 'gold', color: '#facc15', icon: '🟨' },
+            { id: 'diamond', name: 'Diamond Block', category: 'blocks', kind: 'block', blockType: 'diamond', color: '#38bdf8', icon: '💎' },
+            { id: 'glowstone', name: 'Glowstone', category: 'blocks', kind: 'block', blockType: 'glowstone', color: '#f59e0b', icon: '✨' },
+
+            // Core Weapons & Relics
+            { id: 'diamond_sword', name: 'Diamond Sword', category: 'weapons', kind: 'weapon', action: 'sword', dmg: 65, color: '#38bdf8', icon: '⚔️' },
+            { id: 'ar_rifle', name: 'Pulse AR Rifle', category: 'weapons', kind: 'weapon', action: 'pulse', dmg: 32, color: '#f59e0b', icon: '🔫' },
+            { id: 'rocket_launcher', name: 'Rocket Launcher', category: 'weapons', kind: 'weapon', action: 'rocket', dmg: 140, color: '#ef4444', icon: '🚀' },
+            { id: 'grappling_hook', name: 'Grappling Hook', category: 'weapons', kind: 'weapon', action: 'grapple', dmg: 15, color: '#10b981', icon: '🪝' },
+            { id: 'freeze_ray', name: 'Freeze Ray', category: 'weapons', kind: 'weapon', action: 'freeze', dmg: 42, color: '#38bdf8', icon: '❄️' },
+            { id: 'super_drill', name: '3x3 Super Drill', category: 'weapons', kind: 'weapon', action: 'drill', dmg: 85, color: '#a855f7', icon: '⛏️' },
+            { id: 'lightning_wand', name: 'Transmute Wand', category: 'weapons', kind: 'weapon', action: 'transmute', dmg: 75, color: '#f43f5e', icon: '🪄' },
+            { id: 'meteor_staff', name: 'Meteor Storm Staff', category: 'weapons', kind: 'weapon', action: 'meteor', dmg: 220, color: '#f97316', icon: '☄️' },
+            { id: 'railgun', name: 'Hyper Railgun', category: 'weapons', kind: 'weapon', action: 'railgun', dmg: 185, color: '#06b6d4', icon: '⚡' },
+
+            // Core Creatures & Vehicles
+            { id: 'egg_dragon', name: 'Frost Dragon (Rideable)', category: 'eggs', kind: 'egg', creatureType: 'dragon', color: '#38bdf8', icon: '🐉' },
+            { id: 'egg_pegasus', name: 'Royal Pegasus (Rideable)', category: 'eggs', kind: 'egg', creatureType: 'pegasus', color: '#f8fafc', icon: '🦄' },
+            { id: 'egg_hovercar', name: 'Voxel Hovercar (Drive)', category: 'eggs', kind: 'egg', creatureType: 'hovercar', color: '#ef4444', icon: '🏎️' },
+            { id: 'egg_mech', name: 'Titan Voxel Mech (Drive)', category: 'eggs', kind: 'egg', creatureType: 'mech', color: '#6366f1', icon: '🤖' },
+            { id: 'egg_griffin', name: 'Golden Griffin (Rideable)', category: 'eggs', kind: 'egg', creatureType: 'griffin', color: '#fbbf24', icon: '🦅' },
+            { id: 'egg_phoenix', name: 'Flame Phoenix (Rideable)', category: 'eggs', kind: 'egg', creatureType: 'phoenix', color: '#f97316', icon: '🔥' },
+            { id: 'egg_unicorn', name: 'Rainbow Unicorn', category: 'eggs', kind: 'egg', creatureType: 'unicorn', color: '#e879f9', icon: '🌈' },
+            { id: 'egg_golem', name: 'Stone Golem', category: 'eggs', kind: 'egg', creatureType: 'golem', color: '#94a3b8', icon: '🗿' },
+            { id: 'egg_sheep', name: 'Fluffy Sheep', category: 'eggs', kind: 'egg', creatureType: 'sheep', color: '#f1f5f9', icon: '🐑' }
+        ];
+
+        // Generate 1,050+ unique named sandbox variants across Weapons, Blocks & Creatures
+        const ITEM_CATALOG = [...BASE_ITEMS];
+        const PREFIXES = ['Solar', 'Void', 'Cyber', 'Frost', 'Inferno', 'Emerald', 'Aether', 'Quantum', 'Dragonbone', 'Celestial', 'Shadow', 'Omega', 'Valkyrie', 'Chrono', 'Neon', 'Titan', 'Starlight', 'Storm', 'Magma', 'Crystal'];
+        const WEAPON_ARCHETYPES = [
+            { suffix: 'Plasma Carbine', action: 'pulse', baseDmg: 38, icon: '🔫', color: '#fbbf24' },
+            { suffix: 'Greatsword', action: 'sword', baseDmg: 75, icon: '🗡️', color: '#38bdf8' },
+            { suffix: 'Doom Launcher', action: 'rocket', baseDmg: 155, icon: '🚀', color: '#ef4444' },
+            { suffix: 'Cryo Cannon', action: 'freeze', baseDmg: 48, icon: '❄️', color: '#7dd3fc' },
+            { suffix: 'Starfall Staff', action: 'meteor', baseDmg: 210, icon: '☄️', color: '#f97316' },
+            { suffix: 'Arcane Railgun', action: 'railgun', baseDmg: 190, icon: '⚡', color: '#22d3ee' },
+            { suffix: 'Core Excavator', action: 'drill', baseDmg: 90, icon: '⛏️', color: '#c084fc' },
+            { suffix: 'Alchemy Scepter', action: 'transmute', baseDmg: 80, icon: '🪄', color: '#f472b6' },
+            { suffix: 'Sky Grappler', action: 'grapple', baseDmg: 25, icon: '🪝', color: '#34d399' }
+        ];
+
+        // 20 * 9 = 180 procedural weapon variants + 30 tiers = 540+ weapons
+        for (let tier = 1; tier <= 3; tier++) {
+            for (const pref of PREFIXES) {
+                for (const arch of WEAPON_ARCHETYPES) {
+                    const id = `gen_w_${tier}_${pref.toLowerCase()}_${arch.suffix.toLowerCase().replace(/\s+/g, '_')}`;
+                    ITEM_CATALOG.push({
+                        id,
+                        name: `${pref} ${arch.suffix} Mk.${tier}`,
+                        category: 'weapons',
+                        kind: 'weapon',
+                        action: arch.action,
+                        dmg: Math.round(arch.baseDmg * (1 + (tier - 1) * 0.35)),
+                        color: arch.color,
+                        icon: arch.icon
+                    });
+                }
+            }
+        }
+
+        // 300+ Architectural & Elemental Block Variants
+        const BLOCK_STYLES = ['Polished', 'Reinforced', 'Chiseled', 'Glowing', 'Runic', 'Ancient', 'Royal', 'Infused', 'Crystalline', 'Forged', 'Sacred', 'Prime', 'Luminous', 'Carved', 'Obsidian-Trimmed'];
+        const BLOCK_BASES = [
+            { name: 'Stone', type: 'stone', icon: '🪨', color: '#94a3b8' },
+            { name: 'Brick', type: 'brick', icon: '🧱', color: '#b84a39' },
+            { name: 'Crystal', type: 'crystal', icon: '🔮', color: '#a855f7' },
+            { name: 'Gold', type: 'gold', icon: '🟨', color: '#facc15' },
+            { name: 'Diamond', type: 'diamond', icon: '💎', color: '#38bdf8' },
+            { name: 'Obsidian', type: 'obsidian', icon: '🟪', color: '#312e81' },
+            { name: 'Glowstone', type: 'glowstone', icon: '✨', color: '#f59e0b' },
+            { name: 'Sakura', type: 'sakura', icon: '🌸', color: '#f472b6' },
+            { name: 'Glacier Ice', type: 'ice', icon: '🧊', color: '#7dd3fc' },
+            { name: 'Super TNT', type: 'tnt', icon: '🧨', color: '#dc2626' },
+            { name: 'Timber', type: 'wood', icon: '🪵', color: '#6b4423' },
+            { name: 'Glass', type: 'glass', icon: '🪟', color: '#bae6fd' },
+            { name: 'Wool', type: 'wool', icon: '⬜', color: '#f8fafc' },
+            { name: 'Sandstone', type: 'sand', icon: '🏜️', color: '#fde047' }
+        ];
+        for (const style of BLOCK_STYLES) {
+            for (const b of BLOCK_BASES) {
+                ITEM_CATALOG.push({
+                    id: `gen_b_${style.toLowerCase()}_${b.type}`,
+                    name: `${style} ${b.name}`,
+                    category: 'blocks',
+                    kind: 'block',
+                    blockType: b.type,
+                    color: b.color,
+                    icon: b.icon
+                });
+            }
+        }
+
+        // 300+ Mythical Creature & Vehicle Spawn Egg Variants
+        const CREATURE_TITLES = ['Elder', 'Baby', 'Alpha', 'Cyber', 'Celestial', 'Shadow', 'Golden', 'Crystal', 'Royal', 'Infernal', 'Arctic', 'Storm', 'Ancient', 'Nebula', 'Titan', 'Spirit', 'Astral', 'Emerald', 'Crimson', 'Solar'];
+        const CREATURE_SPECIES = [
+            { name: 'Frost Dragon', cType: 'dragon', icon: '🐉', color: '#38bdf8' },
+            { name: 'Pegasus', cType: 'pegasus', icon: '🦄', color: '#f8fafc' },
+            { name: 'Griffin', cType: 'griffin', icon: '🦅', color: '#fbbf24' },
+            { name: 'Phoenix', cType: 'phoenix', icon: '🔥', color: '#f97316' },
+            { name: 'Unicorn', cType: 'unicorn', icon: '🌈', color: '#e879f9' },
+            { name: 'Stone Golem', cType: 'golem', icon: '🗿', color: '#94a3b8' },
+            { name: 'Hovercar', cType: 'hovercar', icon: '🏎️', color: '#ef4444' },
+            { name: 'Battle Mech', cType: 'mech', icon: '🤖', color: '#6366f1' },
+            { name: 'Woolly Sheep', cType: 'sheep', icon: '🐑', color: '#f1f5f9' },
+            { name: 'Hydra Wyrm', cType: 'dragon', icon: '🐲', color: '#10b981' },
+            { name: 'Thunder Roc', cType: 'griffin', icon: '⚡', color: '#facc15' },
+            { name: 'Star Cruiser', cType: 'hovercar', icon: '🛸', color: '#22d3ee' },
+            { name: 'Colossus', cType: 'golem', icon: '🛡️', color: '#64748b' },
+            { name: 'Sunbird', cType: 'phoenix', icon: '☀️', color: '#fb923c' },
+            { name: 'Sky Steed', cType: 'pegasus', icon: '🪽', color: '#e0f2fe' }
+        ];
+        for (const title of CREATURE_TITLES) {
+            for (const sp of CREATURE_SPECIES) {
+                ITEM_CATALOG.push({
+                    id: `gen_e_${title.toLowerCase()}_${sp.name.toLowerCase().replace(/\s+/g, '_')}`,
+                    name: `${title} ${sp.name}`,
+                    category: 'eggs',
+                    kind: 'egg',
+                    creatureType: sp.cType,
+                    color: sp.color,
+                    icon: sp.icon
+                });
+            }
+        }
+
+        const ITEM_MAP = Object.fromEntries(ITEM_CATALOG.map(item => [item.id, item]));
+
+        let hotbarSlots = [
+            'grass',
+            'tnt',
+            'diamond_sword',
+            'ar_rifle',
+            'rocket_launcher',
+            'railgun',
+            'egg_dragon',
+            'egg_mech',
+            'egg_hovercar'
+        ];
+        let selectedSlotIndex = 0;
+
+        function getEquippedItem() {
+            return ITEM_MAP[hotbarSlots[selectedSlotIndex]] || ITEM_MAP['grass'];
+        }
+
+        // ==========================================
+        // 4. SCENE, RENDER DISTANCE & QUALITY ENGINE
+        // ==========================================
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 480);
+        const renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: false,
+            powerPreference: 'high-performance'
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const CHUNK_SIZE = 16;
+        let renderDistanceChunks = 9; // Adjustable 4..22
+
+        const QUALITY_PRESETS = {
+            low: { label: 'LOW', pixelRatio: 0.75, shadows: false, shadowSize: 512 },
+            medium: { label: 'BALANCED', pixelRatio: 1.0, shadows: true, shadowSize: 1024 },
+            high: { label: 'HIGH', pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5), shadows: true, shadowSize: 1536 },
+            ultra: { label: 'ULTRA', pixelRatio: Math.min(window.devicePixelRatio || 1, 2.0), shadows: true, shadowSize: 2048 }
+        };
+        const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'];
+        let currentQualityKey = 'high';
+        let unlimitedFPS = true;
+
+        const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.68);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        sunLight.position.set(38, 65, 32);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.set(1536, 1536);
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 260;
+        const d = 110;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+
+        // Glowing Blocky Sun
+        const sunGroup = new THREE.Group();
+        const sunMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(16, 16, 16),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        const sunHalo = new THREE.Mesh(
+            new THREE.BoxGeometry(22, 22, 22),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.25 })
+        );
+        sunGroup.add(sunMesh, sunHalo);
+        scene.add(sunGroup);
+
+        // Drifting Clouds (follow player region)
+        const clouds = [];
+        const cloudGeo = new THREE.BoxGeometry(12, 2.2, 7.5);
+        const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+        for (let i = 0; i < 36; i++) {
+            const cloud = new THREE.Mesh(cloudGeo, cloudMat);
+            cloud.position.set(
+                (Math.random() - 0.5) * 240,
+                44 + Math.random() * 16,
+                (Math.random() - 0.5) * 240
+            );
+            scene.add(cloud);
+            clouds.push(cloud);
+        }
+
+        // Weather System
+        let weatherMode = 'clear';
+        const weatherGeo = new THREE.BoxGeometry(0.08, 0.55, 0.08);
+        const rainMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.75 });
+        const snowWeatherMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+        const weatherDrops = [];
+        for (let i = 0; i < 150; i++) {
+            const drop = new THREE.Mesh(weatherGeo, rainMat);
+            drop.visible = false;
+            drop.position.set((Math.random() - 0.5) * 56, Math.random() * 28, (Math.random() - 0.5) * 56);
+            scene.add(drop);
+            weatherDrops.push(drop);
+        }
+
+        function setWeather(mode) {
+            weatherMode = mode;
+            const btn = document.getElementById('hud-weather-btn');
+            if (mode === 'clear') {
+                btn.textContent = 'Weather: Clear';
+                weatherDrops.forEach(w => w.visible = false);
+            } else if (mode === 'rain') {
+                btn.textContent = 'Weather: Rain';
+                weatherDrops.forEach(w => {
+                    w.visible = true;
+                    w.material = rainMat;
+                    w.scale.set(1, 1.4, 1);
+                });
+            } else {
+                btn.textContent = 'Weather: Snow';
+                weatherDrops.forEach(w => {
+                    w.visible = true;
+                    w.material = snowWeatherMat;
+                    w.scale.set(1.8, 0.4, 1.8);
+                });
+            }
+        }
+
+        function updateFogForRenderDistance() {
+            const maxDistBlocks = renderDistanceChunks * CHUNK_SIZE;
+            const fogNear = Math.max(28, maxDistBlocks * 0.55);
+            const fogFar = Math.max(64, maxDistBlocks * 1.05);
+            scene.fog = new THREE.Fog(0x88c8ff, fogNear, fogFar);
+            scene.background = new THREE.Color(0x88c8ff);
+            camera.far = Math.max(360, fogFar + 140);
+            camera.updateProjectionMatrix();
+        }
+
+        function applyGraphicsQuality(key) {
+            currentQualityKey = key;
+            const cfg = QUALITY_PRESETS[key];
+            renderer.setPixelRatio(cfg.pixelRatio);
+            renderer.shadowMap.enabled = cfg.shadows;
+            sunLight.castShadow = cfg.shadows;
+            if (sunLight.shadow.mapSize.width !== cfg.shadowSize) {
+                sunLight.shadow.mapSize.set(cfg.shadowSize, cfg.shadowSize);
+                if (sunLight.shadow.map) {
+                    sunLight.shadow.map.dispose();
+                    sunLight.shadow.map = null;
+                }
+            }
+            updateFogForRenderDistance();
+
+            document.getElementById('hud-quality-btn').textContent = `Quality: ${cfg.label}`;
+            document.querySelectorAll('.quality-choice').forEach(btn => {
+                btn.classList.toggle('bg-violet-600', btn.dataset.quality === key);
+                btn.classList.toggle('bg-slate-700', btn.dataset.quality !== key);
+            });
+        }
+
+        applyGraphicsQuality('high');
+
+        // ==========================================
+        // 5. ENDLESS CHUNK-STREAMING VOXEL ENGINE
+        // ==========================================
+        const MAX_INSTANCES_PER_TYPE = 95000;
+        const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+
+        // Key -> { x, y, z, type, index }
+        const worldBlocks = new Map();
+        // Player-edited blocks persist even if a chunk streams out and back in!
+        const playerEdits = new Map(); // blockKey -> blockType | null (deleted)
+        // Loaded Chunks: "cx,cz" -> Set<blockKey>
+        const loadedChunks = new Map();
+        const chunkQueue = [];
+        const queuedChunkKeys = new Set();
+
+        const instancedBuckets = {};
+        const dummyObj = new THREE.Object3D();
+        const buildHistory = [];
+
+        function getOrCreateBucket(type) {
+            if (!instancedBuckets[type]) {
+                const mat = blockMaterials[type] || blockMaterials.stone;
+                const im = new THREE.InstancedMesh(boxGeometry, mat, MAX_INSTANCES_PER_TYPE);
+                im.count = 0;
+                im.castShadow = (type !== 'water' && type !== 'glass');
+                im.receiveShadow = true;
+                im.frustumCulled = false;
+                scene.add(im);
+                instancedBuckets[type] = {
+                    mesh: im,
+                    coords: []
+                };
+            }
+            return instancedBuckets[type];
+        }
+
+        function getBlockKey(x, y, z) {
+            return `${Math.round(x)},${Math.round(y)},${Math.round(z)}`;
+        }
+
+        function getChunkKey(cx, cz) {
+            return `${cx},${cz}`;
+        }
+
+        function addBlock(x, y, z, type, recordUndo = false, isPlayerEdit = false) {
+            x = Math.round(x);
+            y = Math.round(y);
+            z = Math.round(z);
+            const key = getBlockKey(x, y, z);
+
+            if (isPlayerEdit) {
+                playerEdits.set(key, type);
+            }
+
+            if (worldBlocks.has(key)) {
+                const existing = worldBlocks.get(key);
+                if (existing.type === type) return true;
+                removeBlock(x, y, z, false, false);
+            }
+
+            const bucket = getOrCreateBucket(type);
+            if (bucket.mesh.count >= MAX_INSTANCES_PER_TYPE) return false;
+
+            const idx = bucket.mesh.count;
+            dummyObj.position.set(x, y, z);
+            dummyObj.rotation.set(0, 0, 0);
+            dummyObj.scale.set(1, 1, 1);
+            dummyObj.updateMatrix();
+
+            bucket.mesh.setMatrixAt(idx, dummyObj.matrix);
+            bucket.mesh.count++;
+            bucket.mesh.instanceMatrix.needsUpdate = true;
+            bucket.coords[idx] = key;
+
+            worldBlocks.set(key, { x, y, z, type, index: idx });
+
+            const cx = Math.floor(x / CHUNK_SIZE);
+            const cz = Math.floor(z / CHUNK_SIZE);
+            const cKey = getChunkKey(cx, cz);
+            if (!loadedChunks.has(cKey)) loadedChunks.set(cKey, new Set());
+            loadedChunks.get(cKey).add(key);
+
+            if (recordUndo) {
+                buildHistory.push({ action: 'add', x, y, z, type });
+                if (buildHistory.length > 120) buildHistory.shift();
+            }
+            return true;
+        }
+
+        function removeBlock(x, y, z, recordUndo = false, isPlayerEdit = false) {
+            x = Math.round(x);
+            y = Math.round(y);
+            z = Math.round(z);
+            const key = getBlockKey(x, y, z);
+
+            if (isPlayerEdit) {
+                playerEdits.set(key, null);
+            }
+
+            const data = worldBlocks.get(key);
+            if (!data) return false;
+
+            const bucket = instancedBuckets[data.type];
+            const lastIdx = bucket.mesh.count - 1;
+            const removeIdx = data.index;
+
+            if (removeIdx !== lastIdx) {
+                const lastKey = bucket.coords[lastIdx];
+                const lastData = worldBlocks.get(lastKey);
+                const mat4 = new THREE.Matrix4();
+                bucket.mesh.getMatrixAt(lastIdx, mat4);
+                bucket.mesh.setMatrixAt(removeIdx, mat4);
+                bucket.coords[removeIdx] = lastKey;
+                if (lastData) lastData.index = removeIdx;
+            }
+
+            bucket.coords.pop();
+            bucket.mesh.count--;
+            bucket.mesh.instanceMatrix.needsUpdate = true;
+            worldBlocks.delete(key);
+
+            const cx = Math.floor(x / CHUNK_SIZE);
+            const cz = Math.floor(z / CHUNK_SIZE);
+            const cSet = loadedChunks.get(getChunkKey(cx, cz));
+            if (cSet) cSet.delete(key);
+
+            if (recordUndo) {
+                buildHistory.push({ action: 'remove', x, y, z, type: data.type });
+                if (buildHistory.length > 120) buildHistory.shift();
+            }
+            return true;
+        }
+
+        function undoLastBuild() {
+            const entry = buildHistory.pop();
+            if (!entry) {
+                showToast('Nothing to undo!');
+                return;
+            }
+            if (entry.action === 'add') {
+                removeBlock(entry.x, entry.y, entry.z, false, true);
+            } else {
+                addBlock(entry.x, entry.y, entry.z, entry.type, false, true);
+            }
+            playSound('place');
+            showToast('Undid last build action');
+        }
+
+        // Deterministic Endless Noise Functions
+        function hash2D(x, z) {
+            const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+            return s - Math.floor(s);
+        }
+
+        function getBiomeAt(x, z) {
+            if (Math.abs(x) < 34 && Math.abs(z) < 34) return 'Emerald Meadows';
+            const temp = Math.sin(x * 0.011) + Math.cos(z * 0.011);
+            const moist = Math.cos(x * 0.013 - z * 0.009);
+            if (temp > 0.75) return moist < 0 ? 'Volcanic Wastes' : 'Desert Dunes';
+            if (temp < -0.75) return 'Snowy Tundra';
+            if (moist > 0.65) return 'Cherry Grove';
+            return 'Emerald Meadows';
+        }
+
+        function getTerrainHeight(x, z) {
+            const h1 = Math.sin(x * 0.075) * Math.cos(z * 0.075) * 4.5;
+            const h2 = Math.sin(x * 0.028 + z * 0.036) * 4.2;
+            const ridge = Math.max(0, Math.sin(x * 0.018) * Math.sin(z * 0.018)) * 9.0;
+            return Math.max(2, Math.round(5 + h1 + h2 + ridge));
+        }
+
+        function placeChunkBlock(x, y, z, defaultType) {
+            const key = getBlockKey(x, y, z);
+            if (playerEdits.has(key)) {
+                const edited = playerEdits.get(key);
+                if (edited !== null) addBlock(x, y, z, edited, false, false);
+                return;
+            }
+            addBlock(x, y, z, defaultType, false, false);
+        }
+
+        function buildTreeInChunk(tx, ty, tz, leafType = 'leaves') {
+            const trunkH = 4 + (Math.floor(hash2D(tx, tz) * 2));
+            for (let i = 0; i < trunkH; i++) {
+                placeChunkBlock(tx, ty + i, tz, 'wood');
+            }
+            const top = ty + trunkH;
+            for (let lx = -2; lx <= 2; lx++) {
+                for (let lz = -2; lz <= 2; lz++) {
+                    for (let ly = 0; ly <= 2; ly++) {
+                        if (ly === 2 && (Math.abs(lx) > 1 || Math.abs(lz) > 1)) continue;
+                        if (Math.abs(lx) === 2 && Math.abs(lz) === 2 && hash2D(tx + lx, tz + lz) > 0.4) continue;
+                        placeChunkBlock(tx + lx, top + ly, tz + lz, leafType);
+                    }
+                }
+            }
+        }
+
+        function generateChunk(cx, cz) {
+            const cKey = getChunkKey(cx, cz);
+            if (loadedChunks.has(cKey)) return;
+            loadedChunks.set(cKey, new Set());
+
+            const waterLevel = 4;
+            const startX = cx * CHUNK_SIZE;
+            const startZ = cz * CHUNK_SIZE;
+
+            for (let dx = 0; dx < CHUNK_SIZE; dx++) {
+                for (let dz = 0; dz < CHUNK_SIZE; dz++) {
+                    const x = startX + dx;
+                    const z = startZ + dz;
+                    const h = getTerrainHeight(x, z);
+                    const biome = getBiomeAt(x, z);
+
+                    const minNeighborH = Math.min(
+                        getTerrainHeight(x - 1, z),
+                        getTerrainHeight(x + 1, z),
+                        getTerrainHeight(x, z - 1),
+                        getTerrainHeight(x, z + 1)
+                    );
+                    const startY = Math.max(0, Math.min(h - 1, minNeighborH));
+
+                    for (let y = startY; y <= h; y++) {
+                        let type = 'dirt';
+                        if (y <= 1) {
+                            type = 'stone';
+                        } else if (y === h) {
+                            if (biome === 'Snowy Tundra') type = 'snow';
+                            else if (biome === 'Desert Dunes') type = 'sand';
+                            else if (biome === 'Volcanic Wastes') type = (Math.sin(x * 0.25) * Math.cos(z * 0.25) > 0.5) ? 'lava' : 'obsidian';
+                            else type = 'grass';
+                        } else if (biome === 'Desert Dunes') {
+                            type = 'sand';
+                        } else if (biome === 'Volcanic Wastes') {
+                            type = 'obsidian';
+                        }
+                        placeChunkBlock(x, y, z, type);
+                    }
+
+                    if (h < waterLevel && biome !== 'Volcanic Wastes') {
+                        for (let wy = h + 1; wy <= waterLevel; wy++) {
+                            placeChunkBlock(x, wy, z, biome === 'Snowy Tundra' ? 'ice' : 'water');
+                        }
+                    }
+
+                    // Deterministic trees, crystals & ice spikes
+                    if (h >= waterLevel && (Math.abs(x) > 5 || Math.abs(z) > 5)) {
+                        const r = hash2D(x * 1.7, z * 2.3);
+                        if (biome === 'Emerald Meadows' && r < 0.007) {
+                            buildTreeInChunk(x, h + 1, z, 'leaves');
+                        } else if (biome === 'Cherry Grove' && r < 0.009) {
+                            buildTreeInChunk(x, h + 1, z, 'sakura');
+                        } else if (biome === 'Snowy Tundra' && r < 0.005) {
+                            placeChunkBlock(x, h + 1, z, 'ice');
+                            placeChunkBlock(x, h + 2, z, 'ice');
+                            placeChunkBlock(x, h + 3, z, 'ice');
+                        } else if (biome === 'Volcanic Wastes' && r < 0.006) {
+                            placeChunkBlock(x, h + 1, z, 'crystal');
+                        }
+                    }
+
+                    // Procedural Landmarks in periodic chunks (every 12 chunks)
+                    if (dx === 8 && dz === 8 && Math.abs(cx) % 12 === 4 && Math.abs(cz) % 12 === 4) {
+                        for (let px = -4; px <= 4; px++) {
+                            for (let pz = -4; pz <= 4; pz++) {
+                                if (Math.abs(px) === 4 || Math.abs(pz) === 4) {
+                                    for (let ph = 1; ph <= 5; ph++) {
+                                        placeChunkBlock(x + px, h + ph, z + pz, ph === 5 ? 'glowstone' : 'stone');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Re-apply any custom player blocks in this chunk that were placed in open air
+            playerEdits.forEach((type, key) => {
+                if (type !== null && !worldBlocks.has(key)) {
+                    const [bx, by, bz] = key.split(',').map(Number);
+                    if (Math.floor(bx / CHUNK_SIZE) === cx && Math.floor(bz / CHUNK_SIZE) === cz) {
+                        addBlock(bx, by, bz, type, false, false);
+                    }
+                }
+            });
+        }
+
+        function unloadChunk(cKey) {
+            const blockKeys = loadedChunks.get(cKey);
+            if (!blockKeys) return;
+            for (const key of Array.from(blockKeys)) {
+                const [bx, by, bz] = key.split(',').map(Number);
+                removeBlock(bx, by, bz, false, false);
+            }
+            loadedChunks.delete(cKey);
+        }
+
+        let lastPlayerChunkX = null;
+        let lastPlayerChunkZ = null;
+
+        function updateEndlessChunks(forceImmediate = false) {
+            const pcx = Math.floor(player.pos.x / CHUNK_SIZE);
+            const pcz = Math.floor(player.pos.z / CHUNK_SIZE);
+
+            if (forceImmediate || pcx !== lastPlayerChunkX || pcz !== lastPlayerChunkZ) {
+                lastPlayerChunkX = pcx;
+                lastPlayerChunkZ = pcz;
+
+                // Queue missing chunks within renderDistanceChunks sorted closest-first
+                const needed = [];
+                for (let dx = -renderDistanceChunks; dx <= renderDistanceChunks; dx++) {
+                    for (let dz = -renderDistanceChunks; dz <= renderDistanceChunks; dz++) {
+                        if (dx * dx + dz * dz <= renderDistanceChunks * renderDistanceChunks + 2) {
+                            const cx = pcx + dx;
+                            const cz = pcz + dz;
+                            const cKey = getChunkKey(cx, cz);
+                            if (!loadedChunks.has(cKey) && !queuedChunkKeys.has(cKey)) {
+                                needed.push({ cx, cz, dist: dx * dx + dz * dz });
+                            }
+                        }
+                    }
+                }
+                needed.sort((a, b) => a.dist - b.dist);
+                for (const item of needed) {
+                    const cKey = getChunkKey(item.cx, item.cz);
+                    queuedChunkKeys.add(cKey);
+                    chunkQueue.push(item);
+                }
+
+                // Unload chunks well outside renderDistanceChunks + 2 buffer
+                const unloadDistSq = (renderDistanceChunks + 2) * (renderDistanceChunks + 2);
+                for (const cKey of Array.from(loadedChunks.keys())) {
+                    const [cx, cz] = cKey.split(',').map(Number);
+                    const dx = cx - pcx;
+                    const dz = cz - pcz;
+                    if (dx * dx + dz * dz > unloadDistSq) {
+                        unloadChunk(cKey);
+                    }
+                }
+            }
+
+            // Generate chunks smoothly per frame (or instantly around spawn on load)
+            const budget = forceImmediate ? 65 : 3;
+            let processed = 0;
+            while (chunkQueue.length > 0 && processed < budget) {
+                const next = chunkQueue.shift();
+                const cKey = getChunkKey(next.cx, next.cz);
+                queuedChunkKeys.delete(cKey);
+                const dx = next.cx - pcx;
+                const dz = next.cz - pcz;
+                if (dx * dx + dz * dz <= (renderDistanceChunks + 1) * (renderDistanceChunks + 1)) {
+                    generateChunk(next.cx, next.cz);
+                    processed++;
+                }
+            }
+
+            document.getElementById('hud-chunks').textContent = `Chunks: ${loadedChunks.size}`;
+        }
+
+        // ==========================================
+        // 6. FLOATING 3D DAMAGE INDICATORS & PARTICLES
+        // ==========================================
+        const damageLayer = document.getElementById('damage-layer');
+        const damagePopups = [];
+        let totalKills = 0;
+
+        function spawnDamagePopup(worldPos, amount, isCrit = false, customColor = null) {
+            const el = document.createElement('div');
+            el.className = 'dmg-popup';
+            el.textContent = isCrit ? `-${amount}!` : `-${amount}`;
+            el.style.color = customColor || (isCrit ? '#facc15' : '#fb7185');
+            if (isCrit) el.style.fontSize = '16px';
+            damageLayer.appendChild(el);
+
+            damagePopups.push({
+                el,
+                pos: worldPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 1.4, (Math.random() - 0.5) * 0.6)),
+                velY: 1.9,
+                life: 0.95
+            });
+
+            // Pulse crosshair red on hit
+            const ch = document.getElementById('crosshair');
+            ch.classList.add('hit');
+            setTimeout(() => ch.classList.remove('hit'), 110);
+        }
+
+        function updateDamagePopups(dt) {
+            const projVec = new THREE.Vector3();
+            for (let i = damagePopups.length - 1; i >= 0; i--) {
+                const dp = damagePopups[i];
+                dp.life -= dt;
+                dp.pos.y += dp.velY * dt;
+
+                if (dp.life <= 0) {
+                    dp.el.remove();
+                    damagePopups.splice(i, 1);
+                    continue;
+                }
+
+                projVec.copy(dp.pos).project(camera);
+                if (projVec.z > 1) {
+                    dp.el.style.display = 'none';
+                } else {
+                    dp.el.style.display = 'block';
+                    const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+                    const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+                    dp.el.style.left = `${sx}px`;
+                    dp.el.style.top = `${sy}px`;
+                    dp.el.style.opacity = Math.min(1, dp.life * 1.6);
+                }
+            }
+        }
+
+        const particles = [];
+        const particleGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+
+        function spawnBurst(x, y, z, colorHex, count = 10, speed = 5) {
+            const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+            for (let i = 0; i < count; i++) {
+                const mesh = new THREE.Mesh(particleGeo, mat);
+                mesh.position.set(
+                    x + (Math.random() - 0.5) * 0.7,
+                    y + (Math.random() - 0.5) * 0.7,
+                    z + (Math.random() - 0.5) * 0.7
+                );
+                scene.add(mesh);
+                particles.push({
+                    mesh,
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * speed,
+                        2 + Math.random() * speed,
+                        (Math.random() - 0.5) * speed
+                    ),
+                    life: 0.45 + Math.random() * 0.35
+                });
+            }
+        }
+
+        function applyAreaDamage(center, radius, maxDamage) {
+            for (let i = creatures.length - 1; i >= 0; i--) {
+                const c = creatures[i];
+                if (c === player.mountedCreature) continue;
+                const dist = c.group.position.distanceTo(center);
+                if (dist <= radius) {
+                    const dmg = Math.max(10, Math.round(maxDamage * (1 - dist / (radius + 1))));
+                    c.takeDamage(dmg, dmg >= maxDamage * 0.8);
+                    c.vel.y = 8;
+                }
+            }
+            for (let i = aiPlayers.length - 1; i >= 0; i--) {
+                const bot = aiPlayers[i];
+                const dist = bot.group.position.distanceTo(center);
+                if (dist <= radius) {
+                    const dmg = Math.max(10, Math.round(maxDamage * (1 - dist / (radius + 1))));
+                    bot.takeDamage(dmg, dmg >= maxDamage * 0.8);
+                    bot.vel.y = 9;
+                }
+            }
+        }
+
+        function triggerExplosion(cx, cy, cz, radius = 3.2, damage = 140) {
+            playSound('explosion');
+            spawnBurst(cx, cy, cz, 0xf97316, 24, 9);
+            spawnBurst(cx, cy, cz, 0xfef08a, 14, 7);
+
+            const rCeil = Math.ceil(radius);
+            for (let dx = -rCeil; dx <= rCeil; dx++) {
+                for (let dy = -rCeil; dy <= rCeil; dy++) {
+                    for (let dz = -rCeil; dz <= rCeil; dz++) {
+                        if (dx * dx + dy * dy + dz * dz <= radius * radius) {
+                            const bx = Math.round(cx + dx);
+                            const by = Math.round(cy + dy);
+                            const bz = Math.round(cz + dz);
+                            if (by > 0) {
+                                const bData = worldBlocks.get(getBlockKey(bx, by, bz));
+                                if (bData) {
+                                    removeBlock(bx, by, bz, false, true);
+                                    if (bData.type === 'tnt') {
+                                        setTimeout(() => triggerExplosion(bx, by, bz, 3.4, 160), 120);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            applyAreaDamage(new THREE.Vector3(cx, cy, cz), radius * 2.3, damage);
+        }
+
+        // ==========================================
+        // 7. PLAYER, THIRD-PERSON MODEL & VIEWMODEL
+        // ==========================================
+        const player = {
+            pos: new THREE.Vector3(0, 14, 6),
+            vel: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: 0,
+            height: 1.7,
+            radius: 0.34,
+            onGround: false,
+            flying: false,
+            thirdPerson: false,
+            mountedCreature: null,
+            lastSpaceTime: 0
+        };
+
+        // Generate initial spawn chunks immediately so player lands safely
+        updateEndlessChunks(true);
+
+        const playerModel = new THREE.Group();
+        const pmBody = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.78, 0.32),
+            new THREE.MeshLambertMaterial({ color: 0x10b981 })
+        );
+        pmBody.position.y = 0.85;
+        const pmHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.48, 0.48, 0.48),
+            new THREE.MeshLambertMaterial({ color: 0xfcd34d })
+        );
+        pmHead.position.y = 1.48;
+        playerModel.add(pmBody, pmHead);
+        playerModel.visible = false;
+        scene.add(playerModel);
+
+        const viewmodelGroup = new THREE.Group();
+        camera.add(viewmodelGroup);
+        scene.add(camera);
+
+        let swingAnim = 0;
+        function rebuildViewmodel() {
+            while (viewmodelGroup.children.length > 0) {
+                viewmodelGroup.remove(viewmodelGroup.children[0]);
+            }
+            const item = getEquippedItem();
+            if (item.kind === 'block') {
+                const mat = blockMaterials[item.blockType] || blockMaterials.grass;
+                const cube = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), mat);
+                cube.position.set(0.36, -0.32, -0.55);
+                cube.rotation.set(0.25, 0.65, 0);
+                viewmodelGroup.add(cube);
+            } else if (item.action === 'sword') {
+                const blade = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.06, 0.58, 0.08),
+                    new THREE.MeshLambertMaterial({ color: item.color, emissive: item.color, emissiveIntensity: 0.3 })
+                );
+                blade.position.y = 0.22;
+                const hilt = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.22, 0.06, 0.1),
+                    new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+                );
+                const sword = new THREE.Group();
+                sword.add(blade, hilt);
+                sword.position.set(0.38, -0.34, -0.52);
+                sword.rotation.set(-0.35, -0.25, 0.2);
+                viewmodelGroup.add(sword);
+            } else if (item.kind === 'weapon') {
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.11, 0.14, 0.56),
+                    new THREE.MeshLambertMaterial({ color: 0x1e293b })
+                );
+                const barrel = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.06, 0.06, 0.24),
+                    new THREE.MeshBasicMaterial({ color: item.color })
+                );
+                barrel.position.set(0, 0.03, -0.34);
+                const gun = new THREE.Group();
+                gun.add(body, barrel);
+                gun.position.set(0.36, -0.3, -0.52);
+                viewmodelGroup.add(gun);
+            } else if (item.kind === 'egg') {
+                const egg = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.22, 0.28, 0.22),
+                    new THREE.MeshLambertMaterial({ color: item.color })
+                );
+                egg.position.set(0.36, -0.32, -0.55);
+                viewmodelGroup.add(egg);
+            }
+        }
+
+        // ==========================================
+        // 8. RIDEABLE CREATURES, MECHS & BOSS RAIDS
+        // ==========================================
+        const creatures = [];
+        let activeBoss = null;
+
+        function updateBossHud() {
+            const hud = document.getElementById('boss-hud');
+            if (!activeBoss || activeBoss.hp <= 0) {
+                hud.classList.add('hidden');
+                activeBoss = null;
+                return;
+            }
+            hud.classList.remove('hidden');
+            document.getElementById('boss-name').textContent = activeBoss.title;
+            document.getElementById('boss-hp-text').textContent = `${Math.max(0, activeBoss.hp)} / ${activeBoss.maxHp}`;
+            document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+        }
+
+        class VoxelCreature {
+            constructor(type, x, y, z, isBoss = false) {
+                this.type = type;
+                this.isBoss = isBoss;
+                this.title = isBoss ? 'ANCIENT TITAN DRAGON' : type.toUpperCase();
+                this.maxHp = isBoss ? 1200 : (type === 'dragon' || type === 'golem' || type === 'mech' ? 250 : 100);
+                this.hp = this.maxHp;
+                this.canFly = ['dragon', 'pegasus', 'griffin', 'phoenix'].includes(type);
+                this.isVehicle = type === 'hovercar' || type === 'mech';
+                this.group = new THREE.Group();
+                this.vel = new THREE.Vector3();
+                this.dirAngle = Math.random() * Math.PI * 2;
+                this.moveTimer = 1 + Math.random() * 3;
+                this.walkCycle = Math.random() * 10;
+                this.legs = [];
+                this.wings = [];
+
+                this.buildMesh(type, isBoss);
+
+                const groundY = getTerrainHeight(Math.round(x), Math.round(z));
+                const startY = y !== undefined ? y : (this.canFly ? groundY + 7 : groundY + 0.55);
+                this.group.position.set(x, startY, z);
+                scene.add(this.group);
+                creatures.push(this);
+                document.getElementById('creature-count').textContent = creatures.length;
+
+                if (isBoss) {
+                    activeBoss = this;
+                    updateBossHud();
+                }
+            }
+
+            buildMesh(type, isBoss) {
+                const palettes = {
+                    sheep: { body: 0xf8fafc, head: 0xe2e8f0, accent: 0x334155 },
+                    dragon: { body: isBoss ? 0x7e22ce : 0x0284c7, head: isBoss ? 0xa855f7 : 0x38bdf8, accent: isBoss ? 0xfacc15 : 0xe0f2fe },
+                    pegasus: { body: 0xf8fafc, head: 0xffffff, accent: 0xfacc15 },
+                    griffin: { body: 0xd97706, head: 0xfbbf24, accent: 0xfef3c7 },
+                    phoenix: { body: 0xea580c, head: 0xf97316, accent: 0xfef08a },
+                    unicorn: { body: 0xfdf4ff, head: 0xf5d0fe, accent: 0xe879f9 },
+                    golem: { body: 0x64748b, head: 0x94a3b8, accent: 0x38bdf8 },
+                    hovercar: { body: 0xdc2626, head: 0x1e293b, accent: 0x38bdf8 },
+                    mech: { body: 0x4f46e5, head: 0x818cf8, accent: 0xf43f5e }
+                };
+                const pal = palettes[type] || palettes.sheep;
+                const bodyMat = new THREE.MeshLambertMaterial({ color: pal.body });
+                const headMat = new THREE.MeshLambertMaterial({ color: pal.head });
+                const accentMat = new THREE.MeshBasicMaterial({ color: pal.accent });
+
+                if (type === 'hovercar') {
+                    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.42, 2.35), bodyMat);
+                    chassis.position.y = 0.35;
+                    chassis.castShadow = true;
+                    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.38, 1.15), headMat);
+                    canopy.position.set(0, 0.72, -0.1);
+                    const thrusterL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.4), accentMat);
+                    thrusterL.position.set(-0.55, 0.35, -1.25);
+                    const thrusterR = thrusterL.clone();
+                    thrusterR.position.x = 0.55;
+                    this.group.add(chassis, canopy, thrusterL, thrusterR);
+                    return;
+                }
+
+                if (type === 'mech') {
+                    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.1), bodyMat);
+                    torso.position.y = 1.85;
+                    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.7), accentMat);
+                    cockpit.position.set(0, 2.0, 0.35);
+                    const cannonL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 1.3), headMat);
+                    cannonL.position.set(-0.95, 2.25, 0.25);
+                    const cannonR = cannonL.clone();
+                    cannonR.position.x = 0.95;
+                    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.2, 0.48), headMat);
+                    legL.position.set(-0.42, 0.6, 0);
+                    const legR = legL.clone();
+                    legR.position.x = 0.42;
+                    this.group.add(torso, cockpit, cannonL, cannonR, legL, legR);
+                    this.legs.push(legL, legR);
+                    return;
+                }
+
+                const scale = isBoss ? 2.4 : (type === 'dragon' || type === 'golem' ? 1.35 : 1.0);
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.95 * scale, 0.85 * scale, 1.45 * scale), bodyMat);
+                body.position.y = 0.78 * scale;
+                body.castShadow = true;
+                this.group.add(body);
+
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.65 * scale, 0.65 * scale, 0.7 * scale), headMat);
+                head.position.set(0, 1.15 * scale, 0.88 * scale);
+                head.castShadow = true;
+                this.group.add(head);
+
+                if (type === 'unicorn') {
+                    const horn = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.12), accentMat);
+                    horn.position.set(0, 1.68, 1.02);
+                    horn.rotation.x = 0.35;
+                    this.group.add(horn);
+                }
+
+                const legGeo = new THREE.BoxGeometry(0.24 * scale, 0.55 * scale, 0.24 * scale);
+                const offsets = [[-0.28, -0.45], [0.28, -0.45], [-0.28, 0.45], [0.28, 0.45]];
+                for (const [lx, lz] of offsets) {
+                    const leg = new THREE.Mesh(legGeo, headMat);
+                    leg.position.set(lx * scale, 0.28 * scale, lz * scale);
+                    this.group.add(leg);
+                    this.legs.push(leg);
+                }
+
+                if (this.canFly) {
+                    const wingGeo = new THREE.BoxGeometry(1.35 * scale, 0.1, 0.65 * scale);
+                    const leftWing = new THREE.Mesh(wingGeo, accentMat);
+                    leftWing.position.set(-0.95 * scale, 1.05 * scale, 0.1);
+                    const rightWing = new THREE.Mesh(wingGeo, accentMat);
+                    rightWing.position.set(0.95 * scale, 1.05 * scale, 0.1);
+                    this.group.add(leftWing, rightWing);
+                    this.wings.push(leftWing, rightWing);
+                }
+            }
+
+            takeDamage(amount, isCrit = false) {
+                this.hp -= amount;
+                playSound('hit');
+                spawnDamagePopup(this.group.position, amount, isCrit);
+                spawnBurst(this.group.position.x, this.group.position.y + 1, this.group.position.z, 0xf43f5e, 6, 4);
+
+                if (this.isBoss) updateBossHud();
+
+                if (this.hp <= 0) {
+                    totalKills++;
+                    document.getElementById('kill-count').textContent = totalKills;
+                    spawnBurst(this.group.position.x, this.group.position.y + 1, this.group.position.z, 0xfacc15, 18, 8);
+                    if (player.mountedCreature === this) {
+                        player.mountedCreature = null;
+                        document.getElementById('hud-mount').classList.add('hidden');
+                    }
+                    scene.remove(this.group);
+                    const idx = creatures.indexOf(this);
+                    if (idx !== -1) creatures.splice(idx, 1);
+                    document.getElementById('creature-count').textContent = creatures.length;
+                    if (this.isBoss) {
+                        updateBossHud();
+                        showToast('BOSS DEFEATED! +1 Kill');
+                    }
+                }
+            }
+
+            update(dt) {
+                if (player.mountedCreature === this) {
+                    if (this.wings.length > 0) {
+                        this.walkCycle += dt * 10;
+                        const flap = Math.sin(this.walkCycle) * 0.55;
+                        this.wings[0].rotation.z = flap;
+                        this.wings[1].rotation.z = -flap;
+                    }
+                    return;
+                }
+
+                this.moveTimer -= dt;
+                if (this.moveTimer <= 0) {
+                    this.moveTimer = 1.5 + Math.random() * 3.5;
+                    this.dirAngle += (Math.random() - 0.5) * 2.4;
+                    if (Math.random() < 0.25) playSound('creature');
+                }
+
+                const speed = this.isVehicle ? 0 : (this.canFly ? 5.2 : 2.1);
+                if (speed > 0) {
+                    this.group.rotation.y = this.dirAngle;
+                    this.group.position.x += Math.sin(this.dirAngle) * speed * dt;
+                    this.group.position.z += Math.cos(this.dirAngle) * speed * dt;
+                }
+
+                // Keep creatures within streaming bubble around player so they never get lost in infinity
+                const dx = this.group.position.x - player.pos.x;
+                const dz = this.group.position.z - player.pos.z;
+                const maxRange = renderDistanceChunks * CHUNK_SIZE * 0.92;
+                if (dx * dx + dz * dz > maxRange * maxRange) {
+                    this.dirAngle = Math.atan2(-dx, -dz);
+                }
+
+                const groundY = getTerrainHeight(Math.round(this.group.position.x), Math.round(this.group.position.z));
+                if (this.canFly) {
+                    this.walkCycle += dt * 7;
+                    const targetAlt = groundY + (this.isBoss ? 11 : 7) + Math.sin(this.walkCycle * 0.35) * 2.5;
+                    this.group.position.y += (targetAlt - this.group.position.y) * dt * 2;
+                    if (this.wings.length === 2) {
+                        const flap = Math.sin(this.walkCycle) * 0.5;
+                        this.wings[0].rotation.z = flap;
+                        this.wings[1].rotation.z = -flap;
+                    }
+                } else {
+                    this.vel.y -= 20 * dt;
+                    this.group.position.y += this.vel.y * dt;
+                    const floorY = groundY + (this.type === 'hovercar' ? 0.95 : 0.5);
+                    if (this.group.position.y <= floorY) {
+                        this.group.position.y = floorY;
+                        this.vel.y = 0;
+                    }
+                    if (speed > 0 && this.legs.length > 0) {
+                        this.walkCycle += dt * 8;
+                        for (let i = 0; i < this.legs.length; i++) {
+                            this.legs[i].rotation.x = Math.sin(this.walkCycle + (i % 2 === 0 ? 0 : Math.PI)) * 0.45;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Initial wildlife & mythical spawns
+        new VoxelCreature('sheep', 4, undefined, 4);
+        new VoxelCreature('sheep', -5, undefined, 6);
+        new VoxelCreature('dragon', 12, 16, -10);
+        new VoxelCreature('pegasus', -14, 15, -8);
+        new VoxelCreature('hovercar', 6, undefined, 10);
+        new VoxelCreature('mech', -8, undefined, 10);
+
+        // ==========================================
+        // 9. UNLIMITED AI PLAYERS WITH HP & COMBAT
+        // ==========================================
+        const aiPlayers = [];
+        let battleMode = false;
+
+        const AI_NAMES = ['Builder', 'Explorer', 'Knight', 'Miner', 'Ranger', 'Crafter', 'Pilot', 'Paladin'];
+        const AI_COLORS = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7, 0xec4899];
+
+        function createNametagSprite(name, colorHex) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 64;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.fillRect(16, 12, 224, 40);
+            ctx.strokeStyle = colorHex;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(16, 12, 224, 40);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(name, 128, 33);
+
+            const tex = new THREE.CanvasTexture(c);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(2.2, 0.55, 1);
+            return sprite;
+        }
+
+        class AIPlayer {
+            constructor() {
+                this.id = aiPlayers.length + 1;
+                this.team = this.id % 2 === 0 ? 'Blue' : 'Red';
+                this.hp = 120;
+                const shirtColor = this.team === 'Red' ? 0xef4444 : 0x3b82f6;
+                const tagBorder = this.team === 'Red' ? '#f87171' : '#60a5fa';
+                this.name = `${AI_NAMES[this.id % AI_NAMES.length]}_${this.id}`;
+
+                this.group = new THREE.Group();
+                const torso = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.58, 0.76, 0.3),
+                    new THREE.MeshLambertMaterial({ color: shirtColor })
+                );
+                torso.position.y = 0.84;
+                torso.castShadow = true;
+
+                const head = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.46, 0.46, 0.46),
+                    new THREE.MeshLambertMaterial({ color: AI_COLORS[this.id % AI_COLORS.length] })
+                );
+                head.position.y = 1.46;
+                head.castShadow = true;
+
+                const tag = createNametagSprite(this.name, tagBorder);
+                tag.position.y = 2.05;
+
+                this.group.add(torso, head, tag);
+
+                const spawnX = player.pos.x + (Math.random() - 0.5) * 36;
+                const spawnZ = player.pos.z + (Math.random() - 0.5) * 36;
+                const spawnY = getTerrainHeight(Math.round(spawnX), Math.round(spawnZ)) + 1;
+                this.group.position.set(spawnX, spawnY, spawnZ);
+
+                this.vel = new THREE.Vector3();
+                this.dirAngle = Math.random() * Math.PI * 2;
+                this.timer = 1 + Math.random() * 2;
+                this.shootCooldown = 1 + Math.random() * 2;
+
+                scene.add(this.group);
+                aiPlayers.push(this);
+                document.getElementById('ai-count-badge').textContent = aiPlayers.length;
+            }
+
+            takeDamage(amount, isCrit = false) {
+                this.hp -= amount;
+                playSound('hit');
+                spawnDamagePopup(this.group.position, amount, isCrit, '#38bdf8');
+                spawnBurst(this.group.position.x, this.group.position.y + 1, this.group.position.z, 0x60a5fa, 6, 4);
+
+                if (this.hp <= 0) {
+                    totalKills++;
+                    document.getElementById('kill-count').textContent = totalKills;
+                    spawnBurst(this.group.position.x, this.group.position.y + 1, this.group.position.z, 0xfacc15, 14, 7);
+                    // Respawn nearby so the crowd stays active!
+                    this.hp = 120;
+                    const rx = player.pos.x + (Math.random() - 0.5) * 45;
+                    const rz = player.pos.z + (Math.random() - 0.5) * 45;
+                    this.group.position.set(rx, getTerrainHeight(Math.round(rx), Math.round(rz)) + 3, rz);
+                }
+            }
+
+            update(dt) {
+                this.timer -= dt;
+                if (this.timer <= 0) {
+                    this.timer = 1.2 + Math.random() * 2.5;
+                    this.dirAngle += (Math.random() - 0.5) * 2.5;
+                    if (Math.random() < 0.35) this.vel.y = 6.5;
+                }
+
+                const speed = 3.2;
+                this.group.rotation.y = this.dirAngle;
+                this.group.position.x += Math.sin(this.dirAngle) * speed * dt;
+                this.group.position.z += Math.cos(this.dirAngle) * speed * dt;
+
+                // Keep bots inside player's loaded chunk radius
+                const dx = this.group.position.x - player.pos.x;
+                const dz = this.group.position.z - player.pos.z;
+                const maxRange = renderDistanceChunks * CHUNK_SIZE * 0.85;
+                if (dx * dx + dz * dz > maxRange * maxRange) {
+                    this.dirAngle = Math.atan2(-dx, -dz);
+                }
+
+                this.vel.y -= 20 * dt;
+                this.group.position.y += this.vel.y * dt;
+                const groundY = getTerrainHeight(Math.round(this.group.position.x), Math.round(this.group.position.z)) + 0.5;
+                if (this.group.position.y <= groundY) {
+                    this.group.position.y = groundY;
+                    this.vel.y = 0;
+                }
+
+                if (battleMode) {
+                    this.shootCooldown -= dt;
+                    if (this.shootCooldown <= 0) {
+                        this.shootCooldown = 1.6 + Math.random() * 1.5;
+                        const origin = this.group.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+                        const dir = new THREE.Vector3(Math.sin(this.dirAngle), 0.05, Math.cos(this.dirAngle)).normalize();
+                        fireProjectile('pulse', origin, dir, 18, false);
+                    }
+                }
+            }
+        }
+
+        for (let i = 0; i < 4; i++) new AIPlayer();
+
+        // ==========================================
+        // 10. PROJECTILES & WEAPON DAMAGE SYSTEM
+        // ==========================================
+        const projectiles = [];
+        const projGeo = new THREE.BoxGeometry(0.24, 0.24, 0.45);
+
+        function fireProjectile(kind, origin, dir, dmg = 35, fromPlayer = true) {
+            const colors = {
+                pulse: 0xfbbf24,
+                rocket: 0xef4444,
+                grapple: 0x10b981,
+                freeze: 0x38bdf8,
+                transmute: 0xe879f9,
+                frost_breath: 0x7dd3fc,
+                meteor: 0xf97316,
+                railgun: 0x22d3ee
+            };
+            const speeds = {
+                pulse: 54,
+                rocket: 38,
+                grapple: 65,
+                freeze: 48,
+                transmute: 45,
+                frost_breath: 34,
+                meteor: 42,
+                railgun: 88
+            };
+            const mesh = new THREE.Mesh(
+                projGeo,
+                new THREE.MeshBasicMaterial({ color: colors[kind] || 0xfbbf24 })
+            );
+            if (kind === 'meteor') mesh.scale.set(2.5, 2.5, 2.5);
+            if (kind === 'railgun') mesh.scale.set(0.8, 0.8, 3.2);
+            mesh.position.copy(origin);
+            mesh.lookAt(origin.clone().add(dir));
+            scene.add(mesh);
+
+            projectiles.push({
+                kind,
+                mesh,
+                vel: dir.clone().multiplyScalar(speeds[kind] || 44),
+                dmg,
+                fromPlayer,
+                life: 2.4
+            });
+        }
+
+        function performWeaponAction() {
+            const item = getEquippedItem();
+            const origin = camera.position.clone();
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            origin.addScaledVector(dir, 0.85);
+            swingAnim = 1.0;
+
+            const action = item.action || 'pulse';
+            const dmg = item.dmg || 35;
+
+            if (action === 'sword') {
+                playSound('sword');
+                // Melee cleave against nearby creatures & bots
+                const hitCenter = origin.clone().addScaledVector(dir, 2.5);
+                applyAreaDamage(hitCenter, 3.4, dmg);
+                const target = getTargetBlock(5.5);
+                if (target && target.y > 0) {
+                    removeBlock(target.x, target.y, target.z, true, true);
+                    spawnBurst(target.x, target.y, target.z, 0x38bdf8, 8);
+                }
+            } else if (action === 'drill') {
+                playSound('break');
+                const target = getTargetBlock(8);
+                if (target) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            for (let dz = -1; dz <= 1; dz++) {
+                                if (target.y + dy > 0) {
+                                    removeBlock(target.x + dx, target.y + dy, target.z + dz, false, true);
+                                }
+                            }
+                        }
+                    }
+                    applyAreaDamage(new THREE.Vector3(target.x, target.y, target.z), 3.0, dmg);
+                    spawnBurst(target.x, target.y, target.z, 0xa855f7, 16);
+                }
+            } else {
+                const soundMap = {
+                    rocket: 'rocket',
+                    meteor: 'rocket',
+                    grapple: 'grapple',
+                    freeze: 'freeze',
+                    transmute: 'spawn'
+                };
+                playSound(soundMap[action] || 'rifle');
+                fireProjectile(action, origin, dir, dmg, true);
+            }
+        }
+
+        function checkProjectileEntityHit(p) {
+            const pos = p.mesh.position;
+            const isCrit = Math.random() < 0.22;
+            const finalDmg = isCrit ? Math.round(p.dmg * 1.5) : p.dmg;
+
+            for (let i = creatures.length - 1; i >= 0; i--) {
+                const c = creatures[i];
+                if (c === player.mountedCreature) continue;
+                const hitRadius = c.isBoss ? 3.2 : 1.55;
+                const cCenter = c.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+                if (pos.distanceTo(cCenter) <= hitRadius) {
+                    c.takeDamage(finalDmg, isCrit);
+                    return true;
+                }
+            }
+
+            for (let i = aiPlayers.length - 1; i >= 0; i--) {
+                const bot = aiPlayers[i];
+                const bCenter = bot.group.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+                if (pos.distanceTo(bCenter) <= 1.25) {
+                    bot.takeDamage(finalDmg, isCrit);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function updateProjectiles(dt) {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.life -= dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+
+                const hitEntity = checkProjectileEntityHit(p);
+                const bx = Math.round(p.mesh.position.x);
+                const by = Math.round(p.mesh.position.y);
+                const bz = Math.round(p.mesh.position.z);
+                const hitBlock = worldBlocks.get(getBlockKey(bx, by, bz));
+
+                if (hitEntity || hitBlock || p.life <= 0) {
+                    if (hitEntity || hitBlock) {
+                        if (p.kind === 'rocket' || p.kind === 'meteor') {
+                            triggerExplosion(bx, by, bz, p.kind === 'meteor' ? 4.4 : 3.2, p.dmg);
+                        } else if (p.kind === 'grapple' && hitBlock) {
+                            player.flying = true;
+                            updateFlightBadge();
+                            player.pos.set(bx, by + 2.2, bz);
+                            player.vel.set(0, 0, 0);
+                            spawnBurst(bx, by + 1, bz, 0x10b981, 12);
+                            showToast('Grappled to target!');
+                        } else if (p.kind === 'freeze' && hitBlock) {
+                            for (let dx = -2; dx <= 2; dx++) {
+                                for (let dy = -1; dy <= 1; dy++) {
+                                    for (let dz = -2; dz <= 2; dz++) {
+                                        const k = getBlockKey(bx + dx, by + dy, bz + dz);
+                                        const b = worldBlocks.get(k);
+                                        if (b && (b.type === 'water' || b.type === 'grass')) {
+                                            addBlock(bx + dx, by + dy, bz + dz, 'ice', false, true);
+                                        } else if (b && b.type === 'lava') {
+                                            addBlock(bx + dx, by + dy, bz + dz, 'obsidian', false, true);
+                                        }
+                                    }
+                                }
+                            }
+                            spawnBurst(bx, by, bz, 0x7dd3fc, 12);
+                        } else if (p.kind === 'transmute' && hitBlock) {
+                            const gems = ['diamond', 'gold', 'glowstone', 'crystal'];
+                            addBlock(bx, by, bz, gems[Math.floor(Math.random() * gems.length)], true, true);
+                            spawnBurst(bx, by, bz, 0xe879f9, 10);
+                        } else if ((p.kind === 'pulse' || p.kind === 'railgun') && hitBlock) {
+                            if (hitBlock.type === 'tnt') {
+                                triggerExplosion(bx, by, bz, 3.4, 150);
+                            } else if (by > 0) {
+                                removeBlock(bx, by, bz, true, true);
+                                spawnBurst(bx, by, bz, 0xfbbf24, 6);
+                            }
+                        } else if (p.kind === 'frost_breath' && hitBlock) {
+                            addBlock(bx, by + 1, bz, 'ice', false, true);
+                            spawnBurst(bx, by + 1, bz, 0x38bdf8, 10);
+                        }
+                    }
+                    scene.remove(p.mesh);
+                    projectiles.splice(i, 1);
+                }
+            }
+        }
+
+        // ==========================================
+        // 11. BLOCK & CREATURE TARGETING
+        // ==========================================
+        const highlightMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.02, 1.02, 1.02),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.45 })
+        );
+        scene.add(highlightMesh);
+
+        function getTargetBlock(maxDist = 7) {
+            const origin = camera.position.clone();
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+
+            let prevX = Math.round(origin.x);
+            let prevY = Math.round(origin.y);
+            let prevZ = Math.round(origin.z);
+
+            for (let t = 0.2; t <= maxDist; t += 0.12) {
+                const pt = origin.clone().addScaledVector(dir, t);
+                const bx = Math.round(pt.x);
+                const by = Math.round(pt.y);
+                const bz = Math.round(pt.z);
+                if (worldBlocks.has(getBlockKey(bx, by, bz))) {
+                    return { x: bx, y: by, z: bz, px: prevX, py: prevY, pz: prevZ };
+                }
+                prevX = bx;
+                prevY = by;
+                prevZ = bz;
+            }
+            return null;
+        }
+
+        function getTargetCreature(maxDist = 6.5) {
+            const origin = camera.position.clone();
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+
+            let best = null;
+            let bestDist = maxDist;
+            for (const c of creatures) {
+                if (c.isBoss) continue;
+                const center = c.group.position.clone().add(new THREE.Vector3(0, 0.7, 0));
+                const toC = center.sub(origin);
+                const proj = toC.dot(dir);
+                if (proj > 0 && proj < bestDist) {
+                    const perp = toC.lengthSq() - proj * proj;
+                    if (perp < 2.1) {
+                        best = c;
+                        bestDist = proj;
+                    }
+                }
+            }
+            return best;
+        }
+
+        // ==========================================
+        // 12. INPUT, CAMERA & MOVEMENT PHYSICS
+        // ==========================================
+        const keys = {};
+        let isPointerLocked = false;
+        let isMouseDown = false;
+        let autoFireTimer = 0;
+
+        function requestSafePointerLock() {
+            try {
+                const res = canvas.requestPointerLock && canvas.requestPointerLock();
+                if (res && typeof res.catch === 'function') res.catch(() => {});
+            } catch (e) {}
+        }
+
+        function exitSafePointerLock() {
+            try {
+                if (document.pointerLockElement) document.exitPointerLock();
+            } catch (e) {}
+        }
+
+        document.addEventListener('pointerlockchange', () => {
+            isPointerLocked = document.pointerLockElement === canvas;
+            const modalOpen = !document.getElementById('creative-modal').classList.contains('hidden');
+            if (!isPointerLocked && !modalOpen) {
+                document.getElementById('overlay').classList.remove('hidden');
+            } else {
+                document.getElementById('overlay').classList.add('hidden');
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isPointerLocked) return;
+            player.yaw -= e.movementX * 0.0022;
+            player.pitch -= e.movementY * 0.0022;
+            player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!isPointerLocked) {
+                initAudio();
+                requestSafePointerLock();
+                return;
+            }
+            initAudio();
+
+            if (e.button === 0) {
+                isMouseDown = true;
+                const item = getEquippedItem();
+                if (item.kind === 'weapon') {
+                    performWeaponAction();
+                    autoFireTimer = 0.1;
+                } else {
+                    const target = getTargetBlock(7);
+                    if (target && target.y > 0) {
+                        const bData = worldBlocks.get(getBlockKey(target.x, target.y, target.z));
+                        if (bData && bData.type === 'tnt') {
+                            triggerExplosion(target.x, target.y, target.z, 3.4, 150);
+                        } else {
+                            removeBlock(target.x, target.y, target.z, true, true);
+                            playSound('break');
+                            spawnBurst(target.x, target.y, target.z, 0x94a3b8, 7);
+                        }
+                    }
+                }
+            } else if (e.button === 2) {
+                if (player.mountedCreature) {
+                    player.mountedCreature = null;
+                    document.getElementById('hud-mount').classList.add('hidden');
+                    showToast('Dismounted');
+                    return;
+                }
+
+                const creature = getTargetCreature(6.5);
+                if (creature) {
+                    player.mountedCreature = creature;
+                    const badge = document.getElementById('hud-mount');
+                    badge.textContent = `Riding: ${creature.type.toUpperCase()}`;
+                    badge.classList.remove('hidden');
+                    playSound('spawn');
+                    showToast(`Mounted ${creature.type}! Press F for breath, R-Click to dismount.`);
+                    return;
+                }
+
+                const item = getEquippedItem();
+                const target = getTargetBlock(7);
+                if (item.kind === 'egg') {
+                    const spawnPos = target
+                        ? new THREE.Vector3(target.px, target.py + 0.6, target.pz)
+                        : camera.position.clone().addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 4);
+                    new VoxelCreature(item.creatureType, spawnPos.x, spawnPos.y, spawnPos.z);
+                    playSound('spawn');
+                    spawnBurst(spawnPos.x, spawnPos.y, spawnPos.z, item.color, 12);
+                    showToast(`Spawned ${item.name}!`);
+                } else if (item.kind === 'block' && target) {
+                    const bData = worldBlocks.get(getBlockKey(target.x, target.y, target.z));
+                    if (bData && bData.type === 'tnt') {
+                        triggerExplosion(target.x, target.y, target.z, 3.4, 150);
+                        return;
+                    }
+                    addBlock(target.px, target.py, target.pz, item.blockType, true, true);
+                    playSound('place');
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        window.addEventListener('wheel', (e) => {
+            if (!isPointerLocked) return;
+            selectedSlotIndex = (selectedSlotIndex + (e.deltaY > 0 ? 1 : -1) + 9) % 9;
+            renderHotbar();
+            rebuildViewmodel();
+        });
+
+        function updateFlightBadge() {
+            const el = document.getElementById('hud-flight');
+            el.textContent = player.flying ? 'Flying' : 'Walk';
+            el.className = player.flying
+                ? 'bg-amber-500/30 border border-amber-400/50 px-2.5 py-1 rounded-lg font-semibold text-amber-200'
+                : 'bg-sky-900/60 border border-sky-400/40 px-2.5 py-1 rounded-lg font-semibold text-sky-200';
+        }
+
+        function toggleThirdPerson() {
+            player.thirdPerson = !player.thirdPerson;
+            playerModel.visible = player.thirdPerson;
+            viewmodelGroup.visible = !player.thirdPerson;
+            showToast(player.thirdPerson ? 'Third-Person Camera ON' : 'First-Person Camera ON');
+        }
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+
+            if (e.code === 'KeyE') {
+                if (document.activeElement === document.getElementById('inv-search')) return;
+                e.preventDefault();
+                const modal = document.getElementById('creative-modal');
+                if (modal.classList.contains('hidden')) {
+                    exitSafePointerLock();
+                    modal.classList.remove('hidden');
+                    document.getElementById('overlay').classList.add('hidden');
+                    renderCreativeInventory();
+                } else {
+                    modal.classList.add('hidden');
+                    requestSafePointerLock();
+                }
+                return;
+            }
+
+            if (e.code === 'Escape') {
+                document.getElementById('creative-modal').classList.add('hidden');
+            }
+
+            if (e.code.startsWith('Digit') && document.activeElement !== document.getElementById('inv-search')) {
+                const num = parseInt(e.code.replace('Digit', ''), 10);
+                if (num >= 1 && num <= 9) {
+                    selectedSlotIndex = num - 1;
+                    renderHotbar();
+                    rebuildViewmodel();
+                }
+            }
+
+            if (e.code === 'Space' && document.activeElement !== document.getElementById('inv-search')) {
+                const now = performance.now();
+                if (now - player.lastSpaceTime < 280) {
+                    player.flying = !player.flying;
+                    player.vel.y = 0;
+                    updateFlightBadge();
+                } else if (!player.flying && player.onGround && !player.mountedCreature) {
+                    player.vel.y = 8.4;
+                    player.onGround = false;
+                }
+                player.lastSpaceTime = now;
+            }
+
+            if (e.code === 'KeyP' && document.activeElement !== document.getElementById('inv-search')) {
+                new AIPlayer();
+                showToast(`Spawned AI Bot #${aiPlayers.length}`);
+            }
+
+            if (e.code === 'KeyF' && player.mountedCreature) {
+                const origin = player.mountedCreature.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+                const dir = new THREE.Vector3();
+                camera.getWorldDirection(dir);
+                origin.addScaledVector(dir, 1.6);
+                fireProjectile('frost_breath', origin, dir, 65, true);
+                playSound('freeze');
+            }
+
+            if (e.code === 'F5') {
+                e.preventDefault();
+                toggleThirdPerson();
+            }
+
+            if (e.code === 'KeyM' && document.activeElement !== document.getElementById('inv-search')) {
+                const order = ['clear', 'rain', 'snow'];
+                setWeather(order[(order.indexOf(weatherMode) + 1) % order.length]);
+            }
+
+            if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+                e.preventDefault();
+                undoLastBuild();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        function updateCameraTransform() {
+            const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+
+            if (player.thirdPerson) {
+                const backDir = new THREE.Vector3(0, 0, 1).applyEuler(euler);
+                camera.position.copy(player.pos).add(new THREE.Vector3(0, 1.6, 0)).addScaledVector(backDir, 4.5);
+                playerModel.position.copy(player.pos);
+                playerModel.rotation.y = player.yaw + Math.PI;
+            } else {
+                camera.position.set(player.pos.x, player.pos.y + player.height, player.pos.z);
+            }
+
+            // Keep sky sun & shadow light centered around player in endless world
+            sunLight.position.set(player.pos.x + 38, 65, player.pos.z + 32);
+            sunLight.target.position.set(player.pos.x, 5, player.pos.z);
+            sunLight.target.updateMatrixWorld();
+            sunGroup.position.set(player.pos.x + 120, 140, player.pos.z + 100);
+        }
+
+        function checkBlockCollision(x, y, z) {
+            const minX = Math.floor(x - player.radius);
+            const maxX = Math.floor(x + player.radius);
+            const minY = Math.floor(y);
+            const maxY = Math.floor(y + player.height);
+            const minZ = Math.floor(z - player.radius);
+            const maxZ = Math.floor(z + player.radius);
+
+            for (let bx = minX; bx <= maxX; bx++) {
+                for (let by = minY; by <= maxY; by++) {
+                    for (let bz = minZ; bz <= maxZ; bz++) {
+                        const b = worldBlocks.get(getBlockKey(bx, by, bz));
+                        if (b && b.type !== 'water') return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function updatePlayer(dt) {
+            const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+            const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+            const moveDir = new THREE.Vector3();
+
+            if (keys['KeyW']) moveDir.add(forward);
+            if (keys['KeyS']) moveDir.sub(forward);
+            if (keys['KeyD']) moveDir.add(right);
+            if (keys['KeyA']) moveDir.sub(right);
+            if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+            const sprinting = Boolean(keys['ShiftLeft'] && !player.flying);
+            const targetFov = sprinting ? 83 : 75;
+            if (Math.abs(camera.fov - targetFov) > 0.1) {
+                camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+                camera.updateProjectionMatrix();
+            }
+
+            if (player.mountedCreature) {
+                const mc = player.mountedCreature;
+                const speed = mc.isVehicle ? 26 : (mc.canFly ? 24 : 15);
+                mc.group.rotation.y = player.yaw + Math.PI;
+                mc.group.position.x += moveDir.x * speed * dt;
+                mc.group.position.z += moveDir.z * speed * dt;
+
+                if (mc.canFly) {
+                    if (keys['Space']) mc.group.position.y += 15 * dt;
+                    else if (keys['KeyC'] || keys['ShiftLeft']) mc.group.position.y -= 15 * dt;
+                    mc.group.position.y = Math.max(4, Math.min(95, mc.group.position.y));
+                } else {
+                    const gy = getTerrainHeight(Math.round(mc.group.position.x), Math.round(mc.group.position.z)) + (mc.type === 'hovercar' ? 1.15 : 0.5);
+                    mc.group.position.y += (gy - mc.group.position.y) * Math.min(1, dt * 10);
+                }
+
+                player.pos.set(mc.group.position.x, mc.group.position.y + 0.85, mc.group.position.z);
+                updateCameraTransform();
+                return;
+            }
+
+            const speed = player.flying ? 22 : (sprinting ? 11.8 : 7.8);
+            player.vel.x = moveDir.x * speed;
+            player.vel.z = moveDir.z * speed;
+
+            if (player.flying) {
+                player.vel.y = 0;
+                if (keys['Space']) player.vel.y = 15;
+                if (keys['ShiftLeft'] || keys['KeyC']) player.vel.y = -15;
+            } else {
+                player.vel.y -= 24 * dt;
+            }
+
+            const nextX = player.pos.x + player.vel.x * dt;
+            if (!checkBlockCollision(nextX, player.pos.y, player.pos.z)) {
+                player.pos.x = nextX;
+            }
+
+            const nextZ = player.pos.z + player.vel.z * dt;
+            if (!checkBlockCollision(player.pos.x, player.pos.y, nextZ)) {
+                player.pos.z = nextZ;
+            }
+
+            const nextY = player.pos.y + player.vel.y * dt;
+            if (!checkBlockCollision(player.pos.x, nextY, player.pos.z)) {
+                player.pos.y = nextY;
+                player.onGround = false;
+            } else {
+                if (player.vel.y < 0) player.onGround = true;
+                player.vel.y = 0;
+            }
+
+            if (player.pos.y < 1) {
+                player.pos.y = getTerrainHeight(Math.round(player.pos.x), Math.round(player.pos.z)) + 2;
+                player.vel.y = 0;
+            }
+
+            updateCameraTransform();
+        }
+
+        // ==========================================
+        // 13. UI, RENDER DISTANCE SLIDER & MINIMAP
+        // ==========================================
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('status-toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+        }
+
+        function setRenderDistance(chunks) {
+            renderDistanceChunks = Math.max(4, Math.min(22, parseInt(chunks, 10) || 9));
+            document.getElementById('hud-render-slider').value = renderDistanceChunks;
+            document.getElementById('modal-render-slider').value = renderDistanceChunks;
+            document.getElementById('hud-render-val').textContent = `${renderDistanceChunks} Chk`;
+            document.getElementById('modal-render-val').textContent = `${renderDistanceChunks} Chunks (${renderDistanceChunks * 16}m)`;
+            updateFogForRenderDistance();
+            updateEndlessChunks(false);
+        }
+
+        document.getElementById('hud-render-slider').oninput = (e) => setRenderDistance(e.target.value);
+        document.getElementById('modal-render-slider').oninput = (e) => setRenderDistance(e.target.value);
+
+        function renderHotbar() {
+            const hotbarEl = document.getElementById('hotbar');
+            hotbarEl.innerHTML = '';
+            hotbarSlots.forEach((itemId, idx) => {
+                const item = ITEM_MAP[itemId] || ITEM_MAP['grass'];
+                const slot = document.createElement('div');
+                slot.className = `hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl border-2 border-white/25 bg-slate-900/75 flex flex-col items-center justify-center relative cursor-pointer ${idx === selectedSlotIndex ? 'active' : ''}`;
+                slot.innerHTML = `
+                    <span class="absolute top-0.5 left-1.5 text-[9px] font-bold text-slate-300">${idx + 1}</span>
+                    <span class="text-lg sm:text-xl">${item.icon}</span>
+                `;
+                slot.onclick = () => {
+                    selectedSlotIndex = idx;
+                    renderHotbar();
+                    rebuildViewmodel();
+                };
+                hotbarEl.appendChild(slot);
+            });
+            document.getElementById('held-item-label').textContent = getEquippedItem().name;
+        }
+
+        let currentInvTab = 'all';
+        function renderCreativeInventory() {
+            const grid = document.getElementById('creative-grid');
+            grid.innerHTML = '';
+            const query = document.getElementById('inv-search').value.trim().toLowerCase();
+
+            const filtered = ITEM_CATALOG.filter(it => {
+                if (currentInvTab !== 'all' && it.category !== currentInvTab) return false;
+                if (query && !it.name.toLowerCase().includes(query)) return false;
+                return true;
+            });
+
+            // Render up to 160 matching items per view for instant UI snappiness
+            const displayItems = filtered.slice(0, 160);
+            for (const item of displayItems) {
+                const card = document.createElement('button');
+                card.className = 'bg-slate-800/90 hover:bg-slate-700 border border-slate-700 hover:border-amber-400 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition cursor-pointer';
+                const dmgTag = item.dmg ? `<span class="text-[10px] text-rose-300 font-mono">${item.dmg} DMG</span>` : '';
+                card.innerHTML = `
+                    <span class="text-2xl">${item.icon}</span>
+                    <span class="text-[11px] font-bold text-slate-100 leading-tight">${item.name}</span>
+                    ${dmgTag}
+                `;
+                card.onclick = () => {
+                    hotbarSlots[selectedSlotIndex] = item.id;
+                    renderHotbar();
+                    renderModalHotbar();
+                    rebuildViewmodel();
+                    playSound('place');
+                };
+                grid.appendChild(card);
+            }
+
+            if (filtered.length > displayItems.length) {
+                const moreNote = document.createElement('div');
+                moreNote.className = 'col-span-full text-center text-xs text-slate-400 py-2';
+                moreNote.textContent = `Showing ${displayItems.length} of ${filtered.length} items — type in Search above to filter all ${ITEM_CATALOG.length} items!`;
+                grid.appendChild(moreNote);
+            }
+
+            renderModalHotbar();
+        }
+
+        function renderModalHotbar() {
+            const mh = document.getElementById('modal-hotbar');
+            mh.innerHTML = '';
+            hotbarSlots.forEach((itemId, idx) => {
+                const item = ITEM_MAP[itemId] || ITEM_MAP['grass'];
+                const btn = document.createElement('button');
+                btn.className = `h-11 rounded-xl border-2 flex items-center justify-center text-lg cursor-pointer ${idx === selectedSlotIndex ? 'border-amber-400 bg-amber-500/25' : 'border-slate-700 bg-slate-800'}`;
+                btn.textContent = item.icon;
+                btn.onclick = () => {
+                    selectedSlotIndex = idx;
+                    renderHotbar();
+                    renderModalHotbar();
+                    rebuildViewmodel();
+                };
+                mh.appendChild(btn);
+            });
+        }
+
+        document.getElementById('inv-search').oninput = renderCreativeInventory;
+
+        document.querySelectorAll('.inv-tab').forEach(tab => {
+            tab.onclick = () => {
+                currentInvTab = tab.dataset.tab;
+                document.querySelectorAll('.inv-tab').forEach(t => {
+                    t.className = t === tab
+                        ? 'inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer'
+                        : 'inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer';
+                });
+                renderCreativeInventory();
+            };
+        });
+
+        document.querySelectorAll('.quality-choice').forEach(btn => {
+            btn.onclick = () => applyGraphicsQuality(btn.dataset.quality);
+        });
+
+        function toggleUnlimitedFPS() {
+            unlimitedFPS = !unlimitedFPS;
+            document.getElementById('hud-fps-btn').textContent = unlimitedFPS ? 'FPS: UNLIMITED' : 'FPS: VSYNC';
+            document.getElementById('modal-fps-toggle').textContent = unlimitedFPS ? 'Unlimited FPS: ON' : 'Unlimited FPS: OFF';
+        }
+
+        document.getElementById('hud-fps-btn').onclick = toggleUnlimitedFPS;
+        document.getElementById('modal-fps-toggle').onclick = toggleUnlimitedFPS;
+
+        document.getElementById('hud-quality-btn').onclick = () => {
+            const nextIdx = (QUALITY_ORDER.indexOf(currentQualityKey) + 1) % QUALITY_ORDER.length;
+            applyGraphicsQuality(QUALITY_ORDER[nextIdx]);
+        };
+
+        document.getElementById('open-inv-btn').onclick = () => {
+            exitSafePointerLock();
+            document.getElementById('creative-modal').classList.remove('hidden');
+            document.getElementById('overlay').classList.add('hidden');
+            renderCreativeInventory();
+        };
+
+        document.getElementById('close-inv-btn').onclick = () => {
+            document.getElementById('creative-modal').classList.add('hidden');
+            requestSafePointerLock();
+        };
+
+        document.getElementById('start-btn').onclick = () => {
+            initAudio();
+            requestSafePointerLock();
+        };
+
+        document.getElementById('hud-spawn-ai').onclick = () => {
+            new AIPlayer();
+            showToast(`Spawned AI Bot #${aiPlayers.length}`);
+        };
+
+        document.getElementById('menu-spawn-ai').onclick = () => {
+            new AIPlayer();
+            showToast(`Spawned AI Bot #${aiPlayers.length}`);
+        };
+
+        document.getElementById('hud-boss-btn').onclick = () => {
+            const bx = player.pos.x + 18;
+            const bz = player.pos.z - 18;
+            new VoxelCreature('dragon', bx, getTerrainHeight(Math.round(bx), Math.round(bz)) + 12, bz, true);
+            playSound('explosion');
+            showToast('ANCIENT TITAN DRAGON RAID SPAWNED!');
+        };
+
+        document.getElementById('hud-battle-btn').onclick = () => {
+            battleMode = !battleMode;
+            const btn = document.getElementById('hud-battle-btn');
+            btn.textContent = battleMode ? 'Battle: ON' : 'Battle: OFF';
+            btn.className = battleMode
+                ? 'bg-rose-500 hover:bg-rose-400 active:scale-95 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer'
+                : 'bg-rose-600/85 hover:bg-rose-500 active:scale-95 text-white font-semibold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer';
+            showToast(battleMode ? 'AI Team Battle Mode ACTIVATED!' : 'AI Team Battle Mode OFF');
+        };
+
+        document.getElementById('hud-weather-btn').onclick = () => {
+            const order = ['clear', 'rain', 'snow'];
+            setWeather(order[(order.indexOf(weatherMode) + 1) % order.length]);
+        };
+
+        document.getElementById('hud-f5-btn').onclick = toggleThirdPerson;
+
+        // Save & Load Custom Player Edits JSON
+        document.getElementById('hud-save-btn').onclick = () => {
+            const editsArray = [];
+            playerEdits.forEach((type, key) => editsArray.push([key, type]));
+            const payload = JSON.stringify({ edits: editsArray, pos: [player.pos.x, player.pos.y, player.pos.z] });
+            const blob = new Blob([payload], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'endless_voxel_world.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Saved ${editsArray.length} world edits!`);
+        };
+
+        document.getElementById('hud-load-btn').onclick = () => {
+            document.getElementById('world-file-input').click();
+        };
+
+        document.getElementById('world-file-input').onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (Array.isArray(data.edits)) {
+                        playerEdits.clear();
+                        for (const [k, t] of data.edits) playerEdits.set(k, t);
+                        if (Array.isArray(data.pos) && data.pos.length === 3) {
+                            player.pos.set(data.pos[0], data.pos[1], data.pos[2]);
+                        }
+                        for (const cKey of Array.from(loadedChunks.keys())) unloadChunk(cKey);
+                        updateEndlessChunks(true);
+                        showToast(`Loaded ${data.edits.length} world edits!`);
+                    }
+                } catch (err) {
+                    showToast('Invalid world JSON file.');
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        // Minimap Radar
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+
+        function renderMinimap() {
+            const w = minimapCanvas.width;
+            const h = minimapCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const scale = 0.85;
+
+            minimapCtx.fillStyle = '#0f172a';
+            minimapCtx.fillRect(0, 0, w, h);
+
+            // Subtle radar rings
+            minimapCtx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+            minimapCtx.lineWidth = 1;
+            minimapCtx.beginPath();
+            minimapCtx.arc(cx, cy, 28, 0, Math.PI * 2);
+            minimapCtx.arc(cx, cy, 52, 0, Math.PI * 2);
+            minimapCtx.stroke();
+
+            // Creatures & Bosses
+            for (const c of creatures) {
+                const dx = (c.group.position.x - player.pos.x) * scale;
+                const dz = (c.group.position.z - player.pos.z) * scale;
+                if (dx * dx + dz * dz < 56 * 56) {
+                    minimapCtx.fillStyle = c.isBoss ? '#e879f9' : '#fbbf24';
+                    const sz = c.isBoss ? 7 : 4;
+                    minimapCtx.fillRect(cx + dx - sz / 2, cy + dz - sz / 2, sz, sz);
+                }
+            }
+
+            // AI Bots
+            for (const bot of aiPlayers) {
+                const dx = (bot.group.position.x - player.pos.x) * scale;
+                const dz = (bot.group.position.z - player.pos.z) * scale;
+                if (dx * dx + dz * dz < 56 * 56) {
+                    minimapCtx.fillStyle = bot.team === 'Red' ? '#f87171' : '#60a5fa';
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(cx + dx, cy + dz, 3, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            }
+
+            // Player Arrow
+            minimapCtx.save();
+            minimapCtx.translate(cx, cy);
+            minimapCtx.rotate(-player.yaw);
+            minimapCtx.fillStyle = '#34d399';
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(0, -6);
+            minimapCtx.lineTo(4.5, 5);
+            minimapCtx.lineTo(-4.5, 5);
+            minimapCtx.closePath();
+            minimapCtx.fill();
+            minimapCtx.restore();
+        }
+
+        renderHotbar();
+        rebuildViewmodel();
+
+        // ==========================================
+        // 14. MAIN GAME LOOP (ENDLESS + UNLIMITED FPS)
+        // ==========================================
+        let lastTime = performance.now();
+        let fpsFrames = 0;
+        let fpsTimer = 0;
+        let hudTimer = 0;
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function gameLoop() {
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            fpsFrames++;
+            fpsTimer += dt;
+            if (fpsTimer >= 0.45) {
+                const fps = Math.round(fpsFrames / fpsTimer);
+                document.getElementById('hud-fps').textContent = `${fps} FPS`;
+                fpsFrames = 0;
+                fpsTimer = 0;
+            }
+
+            if (isPointerLocked) {
+                updatePlayer(dt);
+
+                if (isMouseDown && getEquippedItem().action === 'pulse') {
+                    autoFireTimer -= dt;
+                    if (autoFireTimer <= 0) {
+                        performWeaponAction();
+                        autoFireTimer = 0.095;
+                    }
+                }
+            }
+
+            // Stream endless terrain chunks smoothly as player explores
+            updateEndlessChunks(false);
+
+            // Viewmodel swing animation
+            if (swingAnim > 0) {
+                swingAnim = Math.max(0, swingAnim - dt * 5.5);
+                viewmodelGroup.rotation.x = -Math.sin(swingAnim * Math.PI) * 0.65;
+            } else {
+                viewmodelGroup.rotation.x = 0;
+            }
+
+            // Update entities, projectiles & floating damage numbers
+            for (const c of creatures) c.update(dt);
+            for (const bot of aiPlayers) bot.update(dt);
+            updateProjectiles(dt);
+            updateDamagePopups(dt);
+
+            // Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= dt;
+                p.vel.y -= 18 * dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.scale.setScalar(Math.max(0.01, p.life * 1.4));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Drifting Clouds centered around player
+            for (const c of clouds) {
+                c.position.x += dt * 1.1;
+                if (c.position.x - player.pos.x > 135) c.position.x = player.pos.x - 135;
+                if (c.position.x - player.pos.x < -135) c.position.x = player.pos.x + 135;
+                if (c.position.z - player.pos.z > 135) c.position.z = player.pos.z - 135;
+                if (c.position.z - player.pos.z < -135) c.position.z = player.pos.z + 135;
+            }
+
+            // Weather Particles
+            if (weatherMode !== 'clear') {
+                const fallSpeed = weatherMode === 'rain' ? 24 : 5;
+                for (const w of weatherDrops) {
+                    w.position.y -= fallSpeed * dt;
+                    if (w.position.y < player.pos.y - 3) {
+                        w.position.set(
+                            player.pos.x + (Math.random() - 0.5) * 44,
+                            player.pos.y + 16 + Math.random() * 10,
+                            player.pos.z + (Math.random() - 0.5) * 44
+                        );
+                    }
+                }
+            }
+
+            // Target wireframe highlight
+            const target = getTargetBlock(7);
+            if (target) {
+                highlightMesh.visible = true;
+                highlightMesh.position.set(target.x, target.y, target.z);
+            } else {
+                highlightMesh.visible = false;
+            }
+
+            // Periodic HUD & Minimap refresh
+            hudTimer += dt;
+            if (hudTimer >= 0.12) {
+                hudTimer = 0;
+                const px = Math.round(player.pos.x);
+                const py = Math.round(player.pos.y);
+                const pz = Math.round(player.pos.z);
+                document.getElementById('hud-coords').textContent = `X:${px} Y:${py} Z:${pz}`;
+                document.getElementById('hud-biome').textContent = getBiomeAt(px, pz);
+                renderMinimap();
+            }
+
+            renderer.render(scene, camera);
+
+            if (unlimitedFPS) {
+                setTimeout(gameLoop, 0);
+            } else {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        gameLoop();
+    </script>
+</body>
+</html>
