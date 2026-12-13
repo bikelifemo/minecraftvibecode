@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Voxel Sandbox & Sheep — Endless Chunk & 1000+ Features Edition</title>
+    <title>Voxel Sandbox & Sheep — Endless World & 30,000+ Features Edition</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
@@ -129,7 +129,7 @@
                 <h1 class="pixel-font text-xs sm:text-sm text-emerald-300 tracking-wide">ENDLESS VOXEL</h1>
                 <div class="flex items-center gap-1.5">
                     <span id="hud-fps" class="text-[11px] font-mono bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 px-2 py-0.5 rounded-lg">60 FPS</span>
-                    <span class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/30 border border-amber-400/50 text-amber-200 px-2 py-0.5 rounded-lg">1,050+ Items</span>
+                    <span id="hud-catalog-badge" class="text-[10px] font-bold uppercase tracking-wider bg-amber-500/30 border border-amber-400/50 text-amber-200 px-2 py-0.5 rounded-lg">30,000+ Items</span>
                 </div>
             </div>
 
@@ -137,6 +137,7 @@
                 <span id="hud-coords" class="bg-slate-800/90 border border-slate-600/70 px-2.5 py-1 rounded-lg font-mono text-cyan-200">X:0 Y:12 Z:0</span>
                 <span id="hud-biome" class="bg-emerald-900/70 border border-emerald-500/40 px-2.5 py-1 rounded-lg font-semibold text-emerald-200">Meadows</span>
                 <span id="hud-chunks" class="bg-indigo-900/70 border border-indigo-400/40 px-2.5 py-1 rounded-lg font-mono text-indigo-200">Chunks: 0</span>
+                <span id="hud-time" class="bg-amber-900/60 border border-amber-400/40 px-2.5 py-1 rounded-lg font-semibold text-amber-200">Day</span>
                 <span id="hud-flight" class="bg-sky-900/60 border border-sky-400/40 px-2.5 py-1 rounded-lg font-semibold text-sky-200">Walk</span>
                 <span id="hud-mount" class="hidden bg-fuchsia-900/70 border border-fuchsia-400/50 px-2.5 py-1 rounded-lg font-semibold text-fuchsia-200">Mounted</span>
             </div>
@@ -144,7 +145,7 @@
             <!-- Action Row 1: Creative, AI & Combat -->
             <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <button id="open-inv-btn" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
-                    1000+ Catalog [E]
+                    30,000+ Catalog [E]
                 </button>
                 <button id="hud-spawn-ai" class="bg-indigo-500 hover:bg-indigo-400 active:scale-95 text-white font-semibold text-xs px-2.5 py-1.5 rounded-xl shadow transition cursor-pointer">
                     + AI Bot [P] (<span id="ai-count-badge">4</span>)
@@ -172,6 +173,9 @@
                 </button>
                 <button id="hud-weather-btn" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
                     Weather [M]
+                </button>
+                <button id="hud-daynight-btn" class="bg-amber-700/80 hover:bg-amber-600 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
+                    Cycle: Auto
                 </button>
                 <button id="hud-f5-btn" class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-white font-semibold text-xs px-2.5 py-1 rounded-xl shadow transition cursor-pointer">
                     View [F5]
@@ -217,13 +221,13 @@
         <div id="hotbar" class="glass-hud p-1.5 rounded-2xl flex flex-wrap justify-center gap-1.5 shadow-2xl"></div>
     </div>
 
-    <!-- 1,050+ Creative Inventory, Render Distance & Graphics Modal (E Key) -->
+    <!-- 30,000+ Creative Inventory, Render Distance & Graphics Modal (E Key) -->
     <div id="creative-modal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-900 border-2 border-slate-700 text-white max-w-3xl w-full rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-3.5 max-h-[92vh]">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div>
-                    <h2 class="pixel-font text-sm sm:text-base text-amber-300">1,050+ SANDBOX CATALOG</h2>
-                    <p class="text-xs text-slate-400 mt-1">Search over 1,050 weapons, gadgets, blocks, mythical creatures &amp; vehicles.</p>
+                    <h2 id="modal-catalog-title" class="pixel-font text-sm sm:text-base text-amber-300">30,000+ SANDBOX CATALOG</h2>
+                    <p class="text-xs text-slate-400 mt-1">Search &amp; equip over 30,000 weapons, relics, blueprint stamps, blocks, mythical creatures &amp; vehicles.</p>
                 </div>
                 <button id="close-inv-btn" class="bg-slate-800 hover:bg-rose-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition cursor-pointer">
                     ESC / Close
@@ -251,20 +255,28 @@
             <!-- Search & Category Tabs -->
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                 <div class="flex flex-wrap gap-1.5">
-                    <button data-tab="all" class="inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer">All (1050+)</button>
+                    <button data-tab="all" class="inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer">All (30,000+)</button>
                     <button data-tab="blocks" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Blocks</button>
-                    <button data-tab="weapons" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Weapons &amp; Relics</button>
-                    <button data-tab="eggs" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Creatures &amp; Vehicles</button>
+                    <button data-tab="blueprints" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Blueprints</button>
+                    <button data-tab="weapons" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Weapons</button>
+                    <button data-tab="eggs" class="inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer">Creatures</button>
                 </div>
-                <input id="inv-search" type="text" placeholder="Search 1,050+ items..." class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 w-44 sm:w-56">
+                <input id="inv-search" type="text" placeholder="Search 30,000+ items..." class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 w-44 sm:w-56">
             </div>
 
             <!-- Item Palette Grid -->
             <div id="creative-grid" class="inv-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 overflow-y-auto pr-1 max-h-[38vh]"></div>
 
-            <!-- Target Hotbar Picker -->
-            <div class="border-t border-slate-800 pt-2.5">
-                <div class="text-xs font-semibold text-slate-300 mb-1.5">Active Hotbar Loadout (Click slot to target):</div>
+            <!-- Pagination & Target Hotbar Picker -->
+            <div class="border-t border-slate-800 pt-2.5 flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs text-slate-300">
+                    <span id="inv-page-info">Showing items...</span>
+                    <div class="flex gap-1.5">
+                        <button id="inv-prev-page" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-bold cursor-pointer">Prev</button>
+                        <button id="inv-next-page" class="bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg font-bold cursor-pointer">Next</button>
+                    </div>
+                </div>
+                <div class="text-xs font-semibold text-slate-300">Active Hotbar Loadout (Click slot to target):</div>
                 <div id="modal-hotbar" class="grid grid-cols-9 gap-1.5"></div>
             </div>
         </div>
@@ -274,11 +286,11 @@
     <div id="overlay" class="fixed inset-0 z-30 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-900/95 border-2 border-slate-700 text-white max-w-xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl text-center">
             <div class="inline-block bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold px-3 py-1 rounded-full mb-3">
-                ENDLESS CHUNK WORLD • DAMAGE NUMBERS • 1,050+ FEATURES
+                ENDLESS CHUNK WORLD • DAMAGE NUMBERS • 30,000+ FEATURES
             </div>
             <h2 class="pixel-font text-lg sm:text-xl text-amber-300 mb-3 leading-relaxed">ENDLESS VOXEL SANDBOX</h2>
             <p class="text-slate-300 text-sm mb-5">
-                Explore an infinite procedural world with adjustable chunk render distance, floating damage popups, boss raids, rideable dragons &amp; hovercars, and 1,050+ weapons &amp; items!
+                Explore an infinite procedural world with adjustable chunk render distance, instant structure blueprints, floating damage popups, boss raids, rideable dragons &amp; hovercars, and over 30,000 weapons &amp; items!
             </p>
 
             <div class="grid grid-cols-2 gap-2.5 text-left text-xs bg-slate-800/85 p-4 rounded-2xl mb-6 border border-slate-700">
@@ -286,8 +298,8 @@
                 <div><span class="font-bold text-sky-300">Double Space:</span> Creative Flight</div>
                 <div><span class="font-bold text-rose-400">Left Click:</span> Mine / Fire / Slash</div>
                 <div><span class="font-bold text-emerald-400">Right Click:</span> Place / Mount / Hatch</div>
-                <div><span class="font-bold text-fuchsia-300">F Key:</span> Dragon Elemental Breath</div>
-                <div><span class="font-bold text-cyan-300">E / F5 / P:</span> 1050+ Bag / 3rd / AI</div>
+                <div><span class="font-bold text-fuchsia-300">Right Ctrl:</span> Unlock Mouse (No Menu)</div>
+                <div><span class="font-bold text-cyan-300">E / F5 / P:</span> 30,000+ Bag / 3rd / AI</div>
             </div>
 
             <div class="flex flex-col sm:flex-row gap-3 justify-center">
@@ -583,7 +595,7 @@
         };
 
         // ==========================================
-        // 3. 1,050+ PROCEDURAL & CURATED ITEM CATALOG
+        // 3. 30,450+ PROCEDURAL & CURATED ITEM CATALOG
         // ==========================================
         const BASE_ITEMS = [
             // Core Blocks
@@ -624,12 +636,24 @@
             { id: 'egg_phoenix', name: 'Flame Phoenix (Rideable)', category: 'eggs', kind: 'egg', creatureType: 'phoenix', color: '#f97316', icon: '🔥' },
             { id: 'egg_unicorn', name: 'Rainbow Unicorn', category: 'eggs', kind: 'egg', creatureType: 'unicorn', color: '#e879f9', icon: '🌈' },
             { id: 'egg_golem', name: 'Stone Golem', category: 'eggs', kind: 'egg', creatureType: 'golem', color: '#94a3b8', icon: '🗿' },
-            { id: 'egg_sheep', name: 'Fluffy Sheep', category: 'eggs', kind: 'egg', creatureType: 'sheep', color: '#f1f5f9', icon: '🐑' }
+            { id: 'egg_sheep', name: 'Fluffy Sheep', category: 'eggs', kind: 'egg', creatureType: 'sheep', color: '#f1f5f9', icon: '🐑' },
+
+            // Core Blueprint Structure Stamps
+            { id: 'bp_castle', name: 'Blueprint: Medieval Keep', category: 'blueprints', kind: 'blueprint', bpType: 'castle', theme: 'Royal', color: '#94a3b8', icon: '🏰' },
+            { id: 'bp_pyramid', name: 'Blueprint: Golden Pyramid', category: 'blueprints', kind: 'blueprint', bpType: 'pyramid', theme: 'Golden', color: '#facc15', icon: '🔺' },
+            { id: 'bp_tower', name: 'Blueprint: Wizard Spire', category: 'blueprints', kind: 'blueprint', bpType: 'tower', theme: 'Crystal', color: '#a855f7', icon: '🗼' },
+            { id: 'bp_bridge', name: 'Blueprint: Crystal Bridge', category: 'blueprints', kind: 'blueprint', bpType: 'bridge', theme: 'Diamond', color: '#38bdf8', icon: '🌉' },
+            { id: 'bp_arena', name: 'Blueprint: Battle Arena', category: 'blueprints', kind: 'blueprint', bpType: 'arena', theme: 'Obsidian', color: '#ef4444', icon: '🏟️' }
         ];
 
-        // Generate 1,050+ unique named sandbox variants across Weapons, Blocks & Creatures
         const ITEM_CATALOG = [...BASE_ITEMS];
-        const PREFIXES = ['Solar', 'Void', 'Cyber', 'Frost', 'Inferno', 'Emerald', 'Aether', 'Quantum', 'Dragonbone', 'Celestial', 'Shadow', 'Omega', 'Valkyrie', 'Chrono', 'Neon', 'Titan', 'Starlight', 'Storm', 'Magma', 'Crystal'];
+        const PREFIXES = [
+            'Solar', 'Void', 'Cyber', 'Frost', 'Inferno', 'Emerald', 'Aether', 'Quantum', 'Dragonbone', 'Celestial',
+            'Shadow', 'Omega', 'Valkyrie', 'Chrono', 'Neon', 'Titan', 'Starlight', 'Storm', 'Magma', 'Crystal',
+            'Hyper', 'Astral', 'Oblivion', 'Radiant', 'Phoenix', 'Glacial', 'Thunder', 'Obsidian', 'Arcane', 'Mythic',
+            'Prismatic', 'Nebula', 'Genesis', 'Apex', 'Runic', 'Spectral', 'Crimson', 'Cobalt', 'Vortex', 'Infinity'
+        ];
+        const ELEMENTS = ['Prime', 'Alpha', 'Nova', 'Zero', 'X', 'Ultra', 'Omega', 'Flux', 'Pulse', 'Core', 'Aura', 'Crest', 'Fury', 'Bane', 'Edge'];
         const WEAPON_ARCHETYPES = [
             { suffix: 'Plasma Carbine', action: 'pulse', baseDmg: 38, icon: '🔫', color: '#fbbf24' },
             { suffix: 'Greatsword', action: 'sword', baseDmg: 75, icon: '🗡️', color: '#38bdf8' },
@@ -642,27 +666,32 @@
             { suffix: 'Sky Grappler', action: 'grapple', baseDmg: 25, icon: '🪝', color: '#34d399' }
         ];
 
-        // 20 * 9 = 180 procedural weapon variants + 30 tiers = 540+ weapons
         for (let tier = 1; tier <= 3; tier++) {
             for (const pref of PREFIXES) {
-                for (const arch of WEAPON_ARCHETYPES) {
-                    const id = `gen_w_${tier}_${pref.toLowerCase()}_${arch.suffix.toLowerCase().replace(/\s+/g, '_')}`;
-                    ITEM_CATALOG.push({
-                        id,
-                        name: `${pref} ${arch.suffix} Mk.${tier}`,
-                        category: 'weapons',
-                        kind: 'weapon',
-                        action: arch.action,
-                        dmg: Math.round(arch.baseDmg * (1 + (tier - 1) * 0.35)),
-                        color: arch.color,
-                        icon: arch.icon
-                    });
+                for (const elem of ELEMENTS) {
+                    for (const arch of WEAPON_ARCHETYPES) {
+                        const id = `gen_w_${tier}_${pref.toLowerCase()}_${elem.toLowerCase()}_${arch.suffix.toLowerCase().replace(/\s+/g, '_')}`;
+                        ITEM_CATALOG.push({
+                            id,
+                            name: `${pref} ${elem} ${arch.suffix} Mk.${tier}`,
+                            category: 'weapons',
+                            kind: 'weapon',
+                            action: arch.action,
+                            dmg: Math.round(arch.baseDmg * (1 + (tier - 1) * 0.45)),
+                            color: arch.color,
+                            icon: arch.icon
+                        });
+                    }
                 }
             }
         }
 
-        // 300+ Architectural & Elemental Block Variants
-        const BLOCK_STYLES = ['Polished', 'Reinforced', 'Chiseled', 'Glowing', 'Runic', 'Ancient', 'Royal', 'Infused', 'Crystalline', 'Forged', 'Sacred', 'Prime', 'Luminous', 'Carved', 'Obsidian-Trimmed'];
+        const BLOCK_STYLES = [
+            'Polished', 'Reinforced', 'Chiseled', 'Glowing', 'Runic', 'Ancient', 'Royal', 'Infused',
+            'Crystalline', 'Forged', 'Sacred', 'Prime', 'Luminous', 'Carved', 'Obsidian-Trimmed',
+            'Celestial', 'Quantum', 'Arcane', 'Heavy', 'Tempered', 'Gilded', 'Enchanted', 'Runed', 'Prismatic'
+        ];
+        const BLOCK_TIERS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
         const BLOCK_BASES = [
             { name: 'Stone', type: 'stone', icon: '🪨', color: '#94a3b8' },
             { name: 'Brick', type: 'brick', icon: '🧱', color: '#b84a39' },
@@ -680,21 +709,27 @@
             { name: 'Sandstone', type: 'sand', icon: '🏜️', color: '#fde047' }
         ];
         for (const style of BLOCK_STYLES) {
-            for (const b of BLOCK_BASES) {
-                ITEM_CATALOG.push({
-                    id: `gen_b_${style.toLowerCase()}_${b.type}`,
-                    name: `${style} ${b.name}`,
-                    category: 'blocks',
-                    kind: 'block',
-                    blockType: b.type,
-                    color: b.color,
-                    icon: b.icon
-                });
+            for (const bt of BLOCK_TIERS) {
+                for (const b of BLOCK_BASES) {
+                    ITEM_CATALOG.push({
+                        id: `gen_b_${style.toLowerCase()}_${bt.toLowerCase()}_${b.type}`,
+                        name: `${style} ${b.name} Tier ${bt}`,
+                        category: 'blocks',
+                        kind: 'block',
+                        blockType: b.type,
+                        color: b.color,
+                        icon: b.icon
+                    });
+                }
             }
         }
 
-        // 300+ Mythical Creature & Vehicle Spawn Egg Variants
-        const CREATURE_TITLES = ['Elder', 'Baby', 'Alpha', 'Cyber', 'Celestial', 'Shadow', 'Golden', 'Crystal', 'Royal', 'Infernal', 'Arctic', 'Storm', 'Ancient', 'Nebula', 'Titan', 'Spirit', 'Astral', 'Emerald', 'Crimson', 'Solar'];
+        const CREATURE_TITLES = [
+            'Elder', 'Baby', 'Alpha', 'Cyber', 'Celestial', 'Shadow', 'Golden', 'Crystal', 'Royal', 'Infernal',
+            'Arctic', 'Storm', 'Ancient', 'Nebula', 'Titan', 'Spirit', 'Astral', 'Emerald', 'Crimson', 'Solar',
+            'Omega', 'Mythic', 'Void', 'Radiant', 'Prismatic', 'Frostfire', 'Chrono', 'Aether', 'Valkyrie', 'Apex'
+        ];
+        const CREATURE_RANKS = ['Novice', 'Adept', 'Master', 'Grandmaster', 'Legend', 'Myth', 'Paragon', 'Sovereign', 'Exalted', 'Eternal', 'Prime', 'Ascendant', 'Divine', 'Supreme'];
         const CREATURE_SPECIES = [
             { name: 'Frost Dragon', cType: 'dragon', icon: '🐉', color: '#38bdf8' },
             { name: 'Pegasus', cType: 'pegasus', icon: '🦄', color: '#f8fafc' },
@@ -713,24 +748,54 @@
             { name: 'Sky Steed', cType: 'pegasus', icon: '🪽', color: '#e0f2fe' }
         ];
         for (const title of CREATURE_TITLES) {
-            for (const sp of CREATURE_SPECIES) {
-                ITEM_CATALOG.push({
-                    id: `gen_e_${title.toLowerCase()}_${sp.name.toLowerCase().replace(/\s+/g, '_')}`,
-                    name: `${title} ${sp.name}`,
-                    category: 'eggs',
-                    kind: 'egg',
-                    creatureType: sp.cType,
-                    color: sp.color,
-                    icon: sp.icon
-                });
+            for (const rank of CREATURE_RANKS) {
+                for (const sp of CREATURE_SPECIES) {
+                    ITEM_CATALOG.push({
+                        id: `gen_e_${title.toLowerCase()}_${rank.toLowerCase()}_${sp.name.toLowerCase().replace(/\s+/g, '_')}`,
+                        name: `${title} ${rank} ${sp.name}`,
+                        category: 'eggs',
+                        kind: 'egg',
+                        creatureType: sp.cType,
+                        color: sp.color,
+                        icon: sp.icon
+                    });
+                }
+            }
+        }
+
+        const BP_THEMES = ['Royal', 'Obsidian', 'Crystal', 'Golden', 'Sakura', 'Glacier', 'Ancient', 'Celestial', 'Magma', 'Emerald', 'Diamond', 'Shadow'];
+        const BP_SIZES = ['Outpost', 'Fortress', 'Citadel', 'Sanctuary', 'Bastion', 'Monument', 'Palace', 'Stronghold', 'Temple', 'Keep', 'Observatory', 'Vault', 'Pavilion', 'Spire', 'Gatehouse', 'Colosseum', 'Aerie', 'Haven', 'Nexus', 'Crown'];
+        const BP_SHAPES = [
+            { name: 'Castle', type: 'castle', icon: '🏰', color: '#94a3b8' },
+            { name: 'Pyramid', type: 'pyramid', icon: '🔺', color: '#facc15' },
+            { name: 'Tower', type: 'tower', icon: '🗼', color: '#a855f7' },
+            { name: 'Bridge', type: 'bridge', icon: '🌉', color: '#38bdf8' },
+            { name: 'Arena', type: 'arena', icon: '🏟️', color: '#ef4444' }
+        ];
+        for (const theme of BP_THEMES) {
+            for (const sz of BP_SIZES) {
+                for (const sh of BP_SHAPES) {
+                    ITEM_CATALOG.push({
+                        id: `gen_bp_${theme.toLowerCase()}_${sz.toLowerCase()}_${sh.type}`,
+                        name: `${theme} ${sz} ${sh.name}`,
+                        category: 'blueprints',
+                        kind: 'blueprint',
+                        bpType: sh.type,
+                        theme,
+                        color: sh.color,
+                        icon: sh.icon
+                    });
+                }
             }
         }
 
         const ITEM_MAP = Object.fromEntries(ITEM_CATALOG.map(item => [item.id, item]));
+        document.getElementById('hud-catalog-badge').textContent = `${ITEM_CATALOG.length.toLocaleString()} Items`;
+        document.getElementById('modal-catalog-title').textContent = `${ITEM_CATALOG.length.toLocaleString()} SANDBOX CATALOG`;
 
         let hotbarSlots = [
             'grass',
-            'tnt',
+            'bp_castle',
             'diamond_sword',
             'ar_rifle',
             'rocket_launcher',
@@ -762,7 +827,7 @@
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         const CHUNK_SIZE = 16;
-        let renderDistanceChunks = 9; // Adjustable 4..22
+        let renderDistanceChunks = 9;
 
         const QUALITY_PRESETS = {
             low: { label: 'LOW', pixelRatio: 0.75, shadows: false, shadowSize: 512 },
@@ -791,7 +856,6 @@
         sunLight.shadow.bias = -0.0005;
         scene.add(sunLight);
 
-        // Glowing Blocky Sun
         const sunGroup = new THREE.Group();
         const sunMesh = new THREE.Mesh(
             new THREE.BoxGeometry(16, 16, 16),
@@ -804,7 +868,6 @@
         sunGroup.add(sunMesh, sunHalo);
         scene.add(sunGroup);
 
-        // Drifting Clouds (follow player region)
         const clouds = [];
         const cloudGeo = new THREE.BoxGeometry(12, 2.2, 7.5);
         const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
@@ -819,7 +882,6 @@
             clouds.push(cloud);
         }
 
-        // Weather System
         let weatherMode = 'clear';
         const weatherGeo = new THREE.BoxGeometry(0.08, 0.55, 0.08);
         const rainMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.75 });
@@ -860,8 +922,15 @@
             const maxDistBlocks = renderDistanceChunks * CHUNK_SIZE;
             const fogNear = Math.max(28, maxDistBlocks * 0.55);
             const fogFar = Math.max(64, maxDistBlocks * 1.05);
-            scene.fog = new THREE.Fog(0x88c8ff, fogNear, fogFar);
-            scene.background = new THREE.Color(0x88c8ff);
+            if (!scene.fog) {
+                scene.fog = new THREE.Fog(0x88c8ff, fogNear, fogFar);
+            } else {
+                scene.fog.near = fogNear;
+                scene.fog.far = fogFar;
+            }
+            if (!scene.background) {
+                scene.background = new THREE.Color(0x88c8ff);
+            }
             camera.far = Math.max(360, fogFar + 140);
             camera.updateProjectionMatrix();
         }
@@ -896,11 +965,8 @@
         const MAX_INSTANCES_PER_TYPE = 95000;
         const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 
-        // Key -> { x, y, z, type, index }
         const worldBlocks = new Map();
-        // Player-edited blocks persist even if a chunk streams out and back in!
-        const playerEdits = new Map(); // blockKey -> blockType | null (deleted)
-        // Loaded Chunks: "cx,cz" -> Set<blockKey>
+        const playerEdits = new Map();
         const loadedChunks = new Map();
         const chunkQueue = [];
         const queuedChunkKeys = new Set();
@@ -1038,7 +1104,6 @@
             showToast('Undid last build action');
         }
 
-        // Deterministic Endless Noise Functions
         function hash2D(x, z) {
             const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
             return s - Math.floor(s);
@@ -1135,7 +1200,6 @@
                         }
                     }
 
-                    // Deterministic trees, crystals & ice spikes
                     if (h >= waterLevel && (Math.abs(x) > 5 || Math.abs(z) > 5)) {
                         const r = hash2D(x * 1.7, z * 2.3);
                         if (biome === 'Emerald Meadows' && r < 0.007) {
@@ -1151,7 +1215,6 @@
                         }
                     }
 
-                    // Procedural Landmarks in periodic chunks (every 12 chunks)
                     if (dx === 8 && dz === 8 && Math.abs(cx) % 12 === 4 && Math.abs(cz) % 12 === 4) {
                         for (let px = -4; px <= 4; px++) {
                             for (let pz = -4; pz <= 4; pz++) {
@@ -1166,7 +1229,6 @@
                 }
             }
 
-            // Re-apply any custom player blocks in this chunk that were placed in open air
             playerEdits.forEach((type, key) => {
                 if (type !== null && !worldBlocks.has(key)) {
                     const [bx, by, bz] = key.split(',').map(Number);
@@ -1198,7 +1260,6 @@
                 lastPlayerChunkX = pcx;
                 lastPlayerChunkZ = pcz;
 
-                // Queue missing chunks within renderDistanceChunks sorted closest-first
                 const needed = [];
                 for (let dx = -renderDistanceChunks; dx <= renderDistanceChunks; dx++) {
                     for (let dz = -renderDistanceChunks; dz <= renderDistanceChunks; dz++) {
@@ -1219,7 +1280,6 @@
                     chunkQueue.push(item);
                 }
 
-                // Unload chunks well outside renderDistanceChunks + 2 buffer
                 const unloadDistSq = (renderDistanceChunks + 2) * (renderDistanceChunks + 2);
                 for (const cKey of Array.from(loadedChunks.keys())) {
                     const [cx, cz] = cKey.split(',').map(Number);
@@ -1231,7 +1291,6 @@
                 }
             }
 
-            // Generate chunks smoothly per frame (or instantly around spawn on load)
             const budget = forceImmediate ? 65 : 3;
             let processed = 0;
             while (chunkQueue.length > 0 && processed < budget) {
@@ -1271,7 +1330,6 @@
                 life: 0.95
             });
 
-            // Pulse crosshair red on hit
             const ch = document.getElementById('crosshair');
             ch.classList.add('hit');
             setTimeout(() => ch.classList.remove('hit'), 110);
@@ -1398,7 +1456,6 @@
             lastSpaceTime: 0
         };
 
-        // Generate initial spawn chunks immediately so player lands safely
         updateEndlessChunks(true);
 
         const playerModel = new THREE.Group();
@@ -1468,7 +1525,99 @@
                 );
                 egg.position.set(0.36, -0.32, -0.55);
                 viewmodelGroup.add(egg);
+            } else if (item.kind === 'blueprint') {
+                const scroll = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.32, 0.08, 0.24),
+                    new THREE.MeshLambertMaterial({ color: item.color, emissive: item.color, emissiveIntensity: 0.25 })
+                );
+                scroll.position.set(0.36, -0.32, -0.55);
+                scroll.rotation.set(0.35, 0.4, 0);
+                viewmodelGroup.add(scroll);
             }
+        }
+
+        function buildBlueprintAt(cx, cy, cz, bpType, theme = 'Royal') {
+            const themeMatMap = {
+                Royal: { wall: 'stone', trim: 'gold', light: 'glowstone' },
+                Obsidian: { wall: 'obsidian', trim: 'crystal', light: 'lava' },
+                Crystal: { wall: 'crystal', trim: 'glass', light: 'glowstone' },
+                Golden: { wall: 'gold', trim: 'diamond', light: 'glowstone' },
+                Sakura: { wall: 'wood', trim: 'sakura', light: 'glowstone' },
+                Glacier: { wall: 'ice', trim: 'snow', light: 'diamond' },
+                Ancient: { wall: 'brick', trim: 'stone', light: 'glowstone' },
+                Celestial: { wall: 'wool', trim: 'gold', light: 'crystal' },
+                Magma: { wall: 'obsidian', trim: 'brick', light: 'lava' },
+                Emerald: { wall: 'grass', trim: 'diamond', light: 'glowstone' },
+                Diamond: { wall: 'diamond', trim: 'glass', light: 'crystal' },
+                Shadow: { wall: 'obsidian', trim: 'stone', light: 'crystal' }
+            };
+            const pal = themeMatMap[theme] || themeMatMap.Royal;
+
+            if (bpType === 'castle') {
+                for (let x = -5; x <= 5; x++) {
+                    for (let z = -5; z <= 5; z++) {
+                        addBlock(cx + x, cy, cz + z, pal.wall, false, true);
+                        const isEdge = Math.abs(x) === 5 || Math.abs(z) === 5;
+                        const isCorner = Math.abs(x) >= 4 && Math.abs(z) >= 4;
+                        if (isEdge) {
+                            const h = isCorner ? 6 : 4;
+                            for (let y = 1; y <= h; y++) {
+                                if (z === 5 && Math.abs(x) <= 1 && y <= 2) continue;
+                                addBlock(cx + x, cy + y, cz + z, y === h ? pal.trim : pal.wall, false, true);
+                            }
+                            if (isCorner) addBlock(cx + x, cy + 7, cz + z, pal.light, false, true);
+                        }
+                    }
+                }
+            } else if (bpType === 'pyramid') {
+                for (let layer = 0; layer <= 6; layer++) {
+                    const r = 6 - layer;
+                    for (let x = -r; x <= r; x++) {
+                        for (let z = -r; z <= r; z++) {
+                            if (Math.abs(x) === r || Math.abs(z) === r || layer === 6) {
+                                addBlock(cx + x, cy + layer, cz + z, layer === 6 ? pal.light : pal.trim, false, true);
+                            }
+                        }
+                    }
+                }
+            } else if (bpType === 'tower') {
+                for (let y = 0; y <= 10; y++) {
+                    for (let x = -2; x <= 2; x++) {
+                        for (let z = -2; z <= 2; z++) {
+                            if (Math.abs(x) === 2 || Math.abs(z) === 2 || y === 0 || y === 10) {
+                                if (z === 2 && x === 0 && y >= 1 && y <= 2) continue;
+                                addBlock(cx + x, cy + y, cz + z, y % 5 === 0 ? pal.trim : pal.wall, false, true);
+                            }
+                        }
+                    }
+                }
+                addBlock(cx, cy + 11, cz, pal.light, false, true);
+            } else if (bpType === 'bridge') {
+                for (let z = -6; z <= 6; z++) {
+                    const archY = Math.round(Math.cos((z / 6) * (Math.PI / 2)) * 2);
+                    for (let x = -2; x <= 2; x++) {
+                        addBlock(cx + x, cy + archY, cz + z, pal.wall, false, true);
+                        if (Math.abs(x) === 2) {
+                            addBlock(cx + x, cy + archY + 1, cz + z, z % 3 === 0 ? pal.light : pal.trim, false, true);
+                        }
+                    }
+                }
+            } else {
+                for (let x = -6; x <= 6; x++) {
+                    for (let z = -6; z <= 6; z++) {
+                        const dist = Math.sqrt(x * x + z * z);
+                        if (dist <= 6.2) {
+                            addBlock(cx + x, cy, cz + z, dist > 5 ? pal.trim : pal.wall, false, true);
+                            if (dist > 5.2) {
+                                addBlock(cx + x, cy + 1, cz + z, pal.wall, false, true);
+                                addBlock(cx + x, cy + 2, cz + z, pal.light, false, true);
+                            }
+                        }
+                    }
+                }
+            }
+            spawnBurst(cx, cy + 2, cz, 0xfacc15, 22, 8);
+            playSound('spawn');
         }
 
         // ==========================================
@@ -1661,7 +1810,6 @@
                     this.group.position.z += Math.cos(this.dirAngle) * speed * dt;
                 }
 
-                // Keep creatures within streaming bubble around player so they never get lost in infinity
                 const dx = this.group.position.x - player.pos.x;
                 const dz = this.group.position.z - player.pos.z;
                 const maxRange = renderDistanceChunks * CHUNK_SIZE * 0.92;
@@ -1697,7 +1845,6 @@
             }
         }
 
-        // Initial wildlife & mythical spawns
         new VoxelCreature('sheep', 4, undefined, 4);
         new VoxelCreature('sheep', -5, undefined, 6);
         new VoxelCreature('dragon', 12, 16, -10);
@@ -1791,7 +1938,6 @@
                     totalKills++;
                     document.getElementById('kill-count').textContent = totalKills;
                     spawnBurst(this.group.position.x, this.group.position.y + 1, this.group.position.z, 0xfacc15, 14, 7);
-                    // Respawn nearby so the crowd stays active!
                     this.hp = 120;
                     const rx = player.pos.x + (Math.random() - 0.5) * 45;
                     const rz = player.pos.z + (Math.random() - 0.5) * 45;
@@ -1812,7 +1958,6 @@
                 this.group.position.x += Math.sin(this.dirAngle) * speed * dt;
                 this.group.position.z += Math.cos(this.dirAngle) * speed * dt;
 
-                // Keep bots inside player's loaded chunk radius
                 const dx = this.group.position.x - player.pos.x;
                 const dz = this.group.position.z - player.pos.z;
                 const maxRange = renderDistanceChunks * CHUNK_SIZE * 0.85;
@@ -1902,7 +2047,6 @@
 
             if (action === 'sword') {
                 playSound('sword');
-                // Melee cleave against nearby creatures & bots
                 const hitCenter = origin.clone().addScaledVector(dir, 2.5);
                 applyAreaDamage(hitCenter, 3.4, dmg);
                 const target = getTargetBlock(5.5);
@@ -2089,6 +2233,7 @@
         let isPointerLocked = false;
         let isMouseDown = false;
         let autoFireTimer = 0;
+        let suppressOverlayOnUnlock = false;
 
         function requestSafePointerLock() {
             try {
@@ -2097,8 +2242,9 @@
             } catch (e) {}
         }
 
-        function exitSafePointerLock() {
+        function exitSafePointerLock(silent = false) {
             try {
+                if (silent) suppressOverlayOnUnlock = true;
                 if (document.pointerLockElement) document.exitPointerLock();
             } catch (e) {}
         }
@@ -2107,8 +2253,13 @@
             isPointerLocked = document.pointerLockElement === canvas;
             const modalOpen = !document.getElementById('creative-modal').classList.contains('hidden');
             if (!isPointerLocked && !modalOpen) {
-                document.getElementById('overlay').classList.remove('hidden');
+                if (suppressOverlayOnUnlock) {
+                    suppressOverlayOnUnlock = false;
+                } else {
+                    document.getElementById('overlay').classList.remove('hidden');
+                }
             } else {
+                suppressOverlayOnUnlock = false;
                 document.getElementById('overlay').classList.add('hidden');
             }
         });
@@ -2176,6 +2327,9 @@
                     playSound('spawn');
                     spawnBurst(spawnPos.x, spawnPos.y, spawnPos.z, item.color, 12);
                     showToast(`Spawned ${item.name}!`);
+                } else if (item.kind === 'blueprint' && target) {
+                    buildBlueprintAt(target.px, target.py, target.pz, item.bpType, item.theme || 'Royal');
+                    showToast(`Built ${item.name}!`);
                 } else if (item.kind === 'block' && target) {
                     const bData = worldBlocks.get(getBlockKey(target.x, target.y, target.z));
                     if (bData && bData.type === 'tnt') {
@@ -2219,12 +2373,27 @@
         window.addEventListener('keydown', (e) => {
             keys[e.code] = true;
 
+            // Right Control unlocks mouse without opening the menu (or re-locks if clicked/pressed again)
+            if (e.code === 'ControlRight') {
+                e.preventDefault();
+                if (isPointerLocked) {
+                    exitSafePointerLock(true);
+                    showToast('Mouse Unlocked (No Menu) — Click canvas or press Right Ctrl to lock');
+                } else if (document.getElementById('creative-modal').classList.contains('hidden')) {
+                    document.getElementById('overlay').classList.add('hidden');
+                    initAudio();
+                    requestSafePointerLock();
+                    showToast('Mouse Locked');
+                }
+                return;
+            }
+
             if (e.code === 'KeyE') {
                 if (document.activeElement === document.getElementById('inv-search')) return;
                 e.preventDefault();
                 const modal = document.getElementById('creative-modal');
                 if (modal.classList.contains('hidden')) {
-                    exitSafePointerLock();
+                    exitSafePointerLock(true);
                     modal.classList.remove('hidden');
                     document.getElementById('overlay').classList.add('hidden');
                     renderCreativeInventory();
@@ -2308,11 +2477,8 @@
                 camera.position.set(player.pos.x, player.pos.y + player.height, player.pos.z);
             }
 
-            // Keep sky sun & shadow light centered around player in endless world
-            sunLight.position.set(player.pos.x + 38, 65, player.pos.z + 32);
             sunLight.target.position.set(player.pos.x, 5, player.pos.z);
             sunLight.target.updateMatrixWorld();
-            sunGroup.position.set(player.pos.x + 120, 140, player.pos.z + 100);
         }
 
         function checkBlockCollision(x, y, z) {
@@ -2458,7 +2624,36 @@
             document.getElementById('held-item-label').textContent = getEquippedItem().name;
         }
 
+        function renderModalHotbar() {
+            const mh = document.getElementById('modal-hotbar');
+            if (!mh) return;
+            mh.innerHTML = '';
+            hotbarSlots.forEach((itemId, idx) => {
+                const item = ITEM_MAP[itemId] || ITEM_MAP['grass'];
+                const btn = document.createElement('button');
+                btn.className = `p-1.5 rounded-xl border text-center flex flex-col items-center justify-center cursor-pointer transition ${
+                    idx === selectedSlotIndex
+                        ? 'bg-amber-500/25 border-amber-400 text-white'
+                        : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-[9px] font-bold text-slate-400">${idx + 1}</span>
+                    <span class="text-base">${item.icon}</span>
+                `;
+                btn.onclick = () => {
+                    selectedSlotIndex = idx;
+                    renderHotbar();
+                    renderModalHotbar();
+                    rebuildViewmodel();
+                };
+                mh.appendChild(btn);
+            });
+        }
+
         let currentInvTab = 'all';
+        let currentInvPage = 0;
+        const ITEMS_PER_PAGE = 80;
+
         function renderCreativeInventory() {
             const grid = document.getElementById('creative-grid');
             grid.innerHTML = '';
@@ -2470,8 +2665,11 @@
                 return true;
             });
 
-            // Render up to 160 matching items per view for instant UI snappiness
-            const displayItems = filtered.slice(0, 160);
+            const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+            currentInvPage = Math.max(0, Math.min(currentInvPage, totalPages - 1));
+            const startIdx = currentInvPage * ITEMS_PER_PAGE;
+            const displayItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
             for (const item of displayItems) {
                 const card = document.createElement('button');
                 card.className = 'bg-slate-800/90 hover:bg-slate-700 border border-slate-700 hover:border-amber-400 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition cursor-pointer';
@@ -2491,70 +2689,28 @@
                 grid.appendChild(card);
             }
 
-            if (filtered.length > displayItems.length) {
-                const moreNote = document.createElement('div');
-                moreNote.className = 'col-span-full text-center text-xs text-slate-400 py-2';
-                moreNote.textContent = `Showing ${displayItems.length} of ${filtered.length} items — type in Search above to filter all ${ITEM_CATALOG.length} items!`;
-                grid.appendChild(moreNote);
-            }
+            document.getElementById('inv-page-info').textContent =
+                `Page ${currentInvPage + 1} of ${totalPages} (${filtered.length.toLocaleString()} matching items)`;
 
             renderModalHotbar();
         }
 
-        function renderModalHotbar() {
-            const mh = document.getElementById('modal-hotbar');
-            mh.innerHTML = '';
-            hotbarSlots.forEach((itemId, idx) => {
-                const item = ITEM_MAP[itemId] || ITEM_MAP['grass'];
-                const btn = document.createElement('button');
-                btn.className = `h-11 rounded-xl border-2 flex items-center justify-center text-lg cursor-pointer ${idx === selectedSlotIndex ? 'border-amber-400 bg-amber-500/25' : 'border-slate-700 bg-slate-800'}`;
-                btn.textContent = item.icon;
-                btn.onclick = () => {
-                    selectedSlotIndex = idx;
-                    renderHotbar();
-                    renderModalHotbar();
-                    rebuildViewmodel();
-                };
-                mh.appendChild(btn);
-            });
-        }
-
-        document.getElementById('inv-search').oninput = renderCreativeInventory;
-
-        document.querySelectorAll('.inv-tab').forEach(tab => {
-            tab.onclick = () => {
-                currentInvTab = tab.dataset.tab;
-                document.querySelectorAll('.inv-tab').forEach(t => {
-                    t.className = t === tab
-                        ? 'inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer'
-                        : 'inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer';
-                });
-                renderCreativeInventory();
-            };
-        });
-
-        document.querySelectorAll('.quality-choice').forEach(btn => {
-            btn.onclick = () => applyGraphicsQuality(btn.dataset.quality);
-        });
-
-        function toggleUnlimitedFPS() {
-            unlimitedFPS = !unlimitedFPS;
-            document.getElementById('hud-fps-btn').textContent = unlimitedFPS ? 'FPS: UNLIMITED' : 'FPS: VSYNC';
-            document.getElementById('modal-fps-toggle').textContent = unlimitedFPS ? 'Unlimited FPS: ON' : 'Unlimited FPS: OFF';
-        }
-
-        document.getElementById('hud-fps-btn').onclick = toggleUnlimitedFPS;
-        document.getElementById('modal-fps-toggle').onclick = toggleUnlimitedFPS;
-
-        document.getElementById('hud-quality-btn').onclick = () => {
-            const nextIdx = (QUALITY_ORDER.indexOf(currentQualityKey) + 1) % QUALITY_ORDER.length;
-            applyGraphicsQuality(QUALITY_ORDER[nextIdx]);
-        };
-
         document.getElementById('open-inv-btn').onclick = () => {
-            exitSafePointerLock();
+            exitSafePointerLock(true);
             document.getElementById('creative-modal').classList.remove('hidden');
             document.getElementById('overlay').classList.add('hidden');
+            renderCreativeInventory();
+        };
+
+        document.getElementById('inv-prev-page').onclick = () => {
+            if (currentInvPage > 0) {
+                currentInvPage--;
+                renderCreativeInventory();
+            }
+        };
+
+        document.getElementById('inv-next-page').onclick = () => {
+            currentInvPage++;
             renderCreativeInventory();
         };
 
@@ -2603,7 +2759,26 @@
 
         document.getElementById('hud-f5-btn').onclick = toggleThirdPerson;
 
-        // Save & Load Custom Player Edits JSON
+        function toggleUnlimitedFPS() {
+            unlimitedFPS = !unlimitedFPS;
+            document.getElementById('hud-fps-btn').textContent = unlimitedFPS ? 'FPS: UNLIMITED' : 'FPS: VSYNC';
+            document.getElementById('modal-fps-toggle').textContent = unlimitedFPS ? 'Unlimited FPS: ON' : 'Unlimited FPS: OFF';
+            showToast(unlimitedFPS ? 'Unlimited FPS Mode ON' : 'VSync Frame Cap ON');
+        }
+
+        document.getElementById('hud-fps-btn').onclick = toggleUnlimitedFPS;
+        document.getElementById('modal-fps-toggle').onclick = toggleUnlimitedFPS;
+
+        document.getElementById('hud-quality-btn').onclick = () => {
+            const nextKey = QUALITY_ORDER[(QUALITY_ORDER.indexOf(currentQualityKey) + 1) % QUALITY_ORDER.length];
+            applyGraphicsQuality(nextKey);
+            showToast(`Graphics Quality: ${QUALITY_PRESETS[nextKey].label}`);
+        };
+
+        document.querySelectorAll('.quality-choice').forEach(btn => {
+            btn.onclick = () => applyGraphicsQuality(btn.dataset.quality);
+        });
+
         document.getElementById('hud-save-btn').onclick = () => {
             const editsArray = [];
             playerEdits.forEach((type, key) => editsArray.push([key, type]));
@@ -2646,7 +2821,6 @@
             reader.readAsText(file);
         };
 
-        // Minimap Radar
         const minimapCanvas = document.getElementById('minimap-canvas');
         const minimapCtx = minimapCanvas.getContext('2d');
 
@@ -2660,7 +2834,6 @@
             minimapCtx.fillStyle = '#0f172a';
             minimapCtx.fillRect(0, 0, w, h);
 
-            // Subtle radar rings
             minimapCtx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
             minimapCtx.lineWidth = 1;
             minimapCtx.beginPath();
@@ -2668,7 +2841,6 @@
             minimapCtx.arc(cx, cy, 52, 0, Math.PI * 2);
             minimapCtx.stroke();
 
-            // Creatures & Bosses
             for (const c of creatures) {
                 const dx = (c.group.position.x - player.pos.x) * scale;
                 const dz = (c.group.position.z - player.pos.z) * scale;
@@ -2679,7 +2851,6 @@
                 }
             }
 
-            // AI Bots
             for (const bot of aiPlayers) {
                 const dx = (bot.group.position.x - player.pos.x) * scale;
                 const dz = (bot.group.position.z - player.pos.z) * scale;
@@ -2691,7 +2862,6 @@
                 }
             }
 
-            // Player Arrow
             minimapCtx.save();
             minimapCtx.translate(cx, cy);
             minimapCtx.rotate(-player.yaw);
@@ -2705,16 +2875,57 @@
             minimapCtx.restore();
         }
 
-        renderHotbar();
-        rebuildViewmodel();
+        document.getElementById('inv-search').oninput = () => {
+            currentInvPage = 0;
+            renderCreativeInventory();
+        };
 
-        // ==========================================
-        // 14. MAIN GAME LOOP (ENDLESS + UNLIMITED FPS)
-        // ==========================================
-        let lastTime = performance.now();
-        let fpsFrames = 0;
-        let fpsTimer = 0;
-        let hudTimer = 0;
+        document.querySelectorAll('.inv-tab').forEach(tab => {
+            tab.onclick = () => {
+                currentInvTab = tab.dataset.tab;
+                currentInvPage = 0;
+                document.querySelectorAll('.inv-tab').forEach(t => {
+                    t.className = t === tab
+                        ? 'inv-tab bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl cursor-pointer'
+                        : 'inv-tab bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-xl cursor-pointer';
+                });
+                renderCreativeInventory();
+            };
+        });
+
+        let dayNightAuto = true;
+        let worldTimeAngle = 0.75;
+
+        document.getElementById('hud-daynight-btn').onclick = () => {
+            dayNightAuto = !dayNightAuto;
+            document.getElementById('hud-daynight-btn').textContent = dayNightAuto ? 'Cycle: Auto' : 'Cycle: Paused';
+            showToast(dayNightAuto ? 'Day/Night Cycle: Automatic' : 'Day/Night Cycle: Paused');
+        };
+
+        function updateDayNightCycle(dt) {
+            if (dayNightAuto) {
+                worldTimeAngle = (worldTimeAngle + dt * 0.025) % (Math.PI * 2);
+            }
+            const sunHeight = Math.sin(worldTimeAngle);
+            const sunOrbitX = Math.cos(worldTimeAngle) * 140;
+            const sunOrbitY = sunHeight * 140;
+
+            sunLight.position.set(player.pos.x + sunOrbitX, Math.max(15, sunOrbitY), player.pos.z + 45);
+            sunLight.target.position.set(player.pos.x, 5, player.pos.z);
+            sunLight.target.updateMatrixWorld();
+            sunGroup.position.set(player.pos.x + sunOrbitX, sunOrbitY, player.pos.z + 45);
+
+            const daylight = Math.max(0.15, Math.min(1.0, (sunHeight + 0.35) / 1.15));
+            sunLight.intensity = 0.25 + daylight * 0.95;
+            hemiLight.intensity = 0.22 + daylight * 0.5;
+
+            const skyColor = new THREE.Color().setHSL(0.57, 0.72, 0.12 + daylight * 0.62);
+            if (scene.background) scene.background.copy(skyColor);
+            if (scene.fog) scene.fog.color.copy(skyColor);
+
+            const timeLabel = sunHeight > 0.35 ? 'Day' : (sunHeight > -0.15 ? 'Sunset' : 'Night');
+            document.getElementById('hud-time').textContent = timeLabel;
+        }
 
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
@@ -2722,18 +2933,28 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
+        renderHotbar();
+        rebuildViewmodel();
+
+        // ==========================================
+        // 14. MAIN SIMULATION & RENDER LOOP
+        // ==========================================
+        let lastFrameTime = performance.now();
+        let fpsFrames = 0;
+        let fpsLastTime = performance.now();
+        let hudTimer = 0;
+
         function gameLoop() {
             const now = performance.now();
-            const dt = Math.min(0.05, (now - lastTime) / 1000);
-            lastTime = now;
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
 
             fpsFrames++;
-            fpsTimer += dt;
-            if (fpsTimer >= 0.45) {
-                const fps = Math.round(fpsFrames / fpsTimer);
+            if (now - fpsLastTime >= 400) {
+                const fps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
                 document.getElementById('hud-fps').textContent = `${fps} FPS`;
                 fpsFrames = 0;
-                fpsTimer = 0;
+                fpsLastTime = now;
             }
 
             if (isPointerLocked) {
@@ -2743,15 +2964,14 @@
                     autoFireTimer -= dt;
                     if (autoFireTimer <= 0) {
                         performWeaponAction();
-                        autoFireTimer = 0.095;
+                        autoFireTimer = 0.085;
                     }
                 }
             }
 
-            // Stream endless terrain chunks smoothly as player explores
             updateEndlessChunks(false);
+            updateDayNightCycle(dt);
 
-            // Viewmodel swing animation
             if (swingAnim > 0) {
                 swingAnim = Math.max(0, swingAnim - dt * 5.5);
                 viewmodelGroup.rotation.x = -Math.sin(swingAnim * Math.PI) * 0.65;
@@ -2759,13 +2979,11 @@
                 viewmodelGroup.rotation.x = 0;
             }
 
-            // Update entities, projectiles & floating damage numbers
             for (const c of creatures) c.update(dt);
             for (const bot of aiPlayers) bot.update(dt);
             updateProjectiles(dt);
             updateDamagePopups(dt);
 
-            // Particles
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
                 p.life -= dt;
@@ -2778,7 +2996,6 @@
                 }
             }
 
-            // Drifting Clouds centered around player
             for (const c of clouds) {
                 c.position.x += dt * 1.1;
                 if (c.position.x - player.pos.x > 135) c.position.x = player.pos.x - 135;
@@ -2787,7 +3004,6 @@
                 if (c.position.z - player.pos.z < -135) c.position.z = player.pos.z + 135;
             }
 
-            // Weather Particles
             if (weatherMode !== 'clear') {
                 const fallSpeed = weatherMode === 'rain' ? 24 : 5;
                 for (const w of weatherDrops) {
@@ -2802,7 +3018,6 @@
                 }
             }
 
-            // Target wireframe highlight
             const target = getTargetBlock(7);
             if (target) {
                 highlightMesh.visible = true;
@@ -2811,7 +3026,6 @@
                 highlightMesh.visible = false;
             }
 
-            // Periodic HUD & Minimap refresh
             hudTimer += dt;
             if (hudTimer >= 0.12) {
                 hudTimer = 0;
